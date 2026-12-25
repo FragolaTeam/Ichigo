@@ -1,0 +1,84 @@
+{
+  "id": "io.github.FragolaTeam.Ichigo",
+  "branch": "stable",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.rust-stable"
+  ],
+  "command": "ichigo",
+  "finish-args": [
+    "--share=network",
+    "--share=ipc",
+    "--socket=x11",
+    "--socket=wayland",
+    "--socket=pulseaudio",
+    "--talk-name=com.feralinteractive.GameMode",
+    "--device=all",
+    "--allow=devel",
+    "--allow=multiarch",
+    "--allow=per-app-dev-shm",
+    "--filesystem=/run/udev:ro",
+    "--filesystem=xdg-pictures",
+    "--filesystem=/media",
+    "--filesystem=/run/media",
+    "--filesystem=/mnt",
+    "--filesystem=xdg-config/MangoHud:ro",
+    "--env=PATH=/app/bin:/usr/bin:/app/utils/bin:/usr/lib/extensions/vulkan/gamescope/bin:/app/lib/extensions/vulkan/gamescope/bin:/usr/lib/extensions/vulkan/MangoHud/bin:/app/lib/extensions/vulkan/MangoHud/bin",
+    "--env=XDG_DATA_DIRS=/app/share:/usr/share:/usr/share/runtime/share:/run/host/user-share:/run/host/share:/usr/lib/pressure-vessel/overrides/share:/usr/lib/extensions/vulkan/share:/app/lib/extensions/vulkan/share",
+    "--unset-env=STEAM_RUNTIME_PREFER_HOST_LIBRARIES",
+    "--env=DBUS_FATAL_WARNINGS=0"
+  ],
+  "add-extensions": {
+    "org.freedesktop.Platform.VulkanLayer": {
+      "directory": "lib/extensions/vulkan",
+      "versions": "25.08;26.08",
+      "subdirectories": true,
+      "no-autodownload": true,
+      "autodelete": false,
+      "add-ld-path": "lib",
+      "merge-dirs": "share/vulkan/icd.d;share/vulkan/explicit_layer.d;share/vulkan/implicit_layer.d"
+    }
+  },
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "env": {
+      "CARGO_HOME": "/run/build/ichigo/cargo",
+      "CARGO_NET_OFFLINE": "true"
+    }
+  },
+  "cleanup": [
+    "/include",
+    "/lib/pkgconfig",
+    "/man",
+    "/share/doc",
+    "/share/gtk-doc",
+    "/share/man",
+    "/share/pkgconfig",
+    "*.la",
+    "*.a"
+  ],
+  "modules": [
+    {
+      "name": "ichigo",
+      "builddir": true,
+      "buildsystem": "meson",
+      "post-install": [
+        "install -d /app/lib/extensions/vulkan"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": "../.."
+        },
+        "cargo-sources.json"
+      ],
+      "config-opts": [
+        "-Dbuildtype=release",
+        "-Doffline=true",
+        "-Dlocked=true"
+      ]
+    }
+  ]
+}

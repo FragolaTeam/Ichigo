@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": "honkai-impact-3rd",
+  "order": 40,
+  "name": {
+    "en": "Honkai Impact 3rd",
+    "es": "Honkai Impact 3rd"
+  },
+  "developer": "miHoYo",
+  "publisher": "HoYoverse",
+  "description": {
+    "en": "The Dreamseeker has found her first dream and the first light that quietly breaks through. \"The form I now take is the ultimate testament.\"\n\nHonkai Impact 3rd is a sci-fi action-adventure game developed by HoYoverse.\n\nCel-shaded 3D graphics, 3D combat with free jumping, endless combos, precise controls... Experience cutting-edge real-time action!\n\nAn original story told across different media, immersive in-game events, and a stellar voice cast... Become part of the legend!\n\nThe crisis on Earth has subsided for now, while a new adventure unfolds on Mars.\n\nMeet Valkyries with unique personalities and explore the mysteries of Martian civilization alongside them.",
+    "es": "La Buscadora de Sueños ha encontrado su primer sueño y la primera luz que se abre paso silenciosamente. \"La forma que ahora adopto es el testimonio definitivo.\"\n\nHonkai Impact 3rd es un juego de acción y aventuras de ciencia ficción desarrollado por HoYoverse.\n\nGráficos 3D cel-shading, combate 3D con salto libre, combos infinitos, controles precisos... ¡Experimenta la acción en tiempo real de última generación!\n\nUna historia original contada a través de diferentes medios, eventos inmersivos en el escenario y un elenco de voces estelar... ¡Forma parte de la leyenda!\n\nLa crisis en la Tierra ha disminuido por ahora, mientras una nueva aventura se desarrolla en Marte.\n\nConoce a Valkirias con personalidades únicas y explora junto a ellas los misterios de la civilización marciana."
+  },
+  "tags": [
+    "action",
+    "rpg",
+    "sci-fi",
+    "gacha"
+  ],
+  "media": {
+    "logo": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/honkai-impact-3rd/logo.avif",
+    "poster": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/honkai-impact-3rd/poster.avif",
+    "store": {
+      "provider": "google-play",
+      "id": "com.miHoYo.bh3global"
+    }
+  },
+  "library": {
+    "folder_name": "Honkai Impact 3rd"
+  },
+  "source": {
+    "vendor": "hoyoverse",
+    "biz": "bh3_global",
+    "game_id": "5TIVvvcwtM",
+    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/bh3_global.json"
+  },
+  "install": {
+    "executables": [
+      "BH3.exe"
+    ],
+    "executable_subdirs": [],
+    "discovery_hints": [
+      "honkai"
+    ]
+  },
+  "launch": {
+    "compat_config": "noxalia",
+    "steam_game_id": "0"
+  },
+  "features": {
+    "fps_unlock": {
+      "unlocker_id": "bh3_global",
+      "presets": [
+        75,
+        90,
+        100,
+        120,
+        144,
+        165,
+        240
+      ],
+      "custom": {
+        "min": 30,
+        "max": 480
+      },
+      "default": 120,
+      "uses_delays": false,
+      "game_dir": "executable_dir",
+      "registry": {
+        "key": "HKCU\\Software\\miHoYo\\Honkai Impact 3rd",
+        "prefix": "GENERAL_DATA_V2_PersonalGraphicsSettingV2_h3480068519",
+        "fields": [
+          "TargetFrameRateForInLevel",
+          "TargetFrameRateForOthers"
+        ]
+      }
+    }
+  },
+  "settings": {
+    "overrides": {},
+    "options": []
+  }
+}

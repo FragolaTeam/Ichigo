@@ -1,0 +1,24 @@
+[package]
+name = "ichigo-downloads"
+description = "Install, update and repair jobs, download state and release sources for Ichigo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+async-channel.workspace = true
+ichigo-core.workspace = true
+ichigo-games.workspace = true
+ichigo-installer.workspace = true
+ichigo-locale.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+ichigo-games = { workspace = true, features = ["test-fixtures"] }
+tempfile.workspace = true

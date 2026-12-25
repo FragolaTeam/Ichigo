@@ -1,0 +1,4 @@
+[submodule "crates/ichigo-installer"]
+	path = crates/ichigo-installer
+	url = https://github.com/FragolaTeam/ichigo-installer.git
+	branch = main

@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "id": "petit-planet",
+  "order": 60,
+  "name": {
+    "en": "Petit Planet",
+    "es": "Petit Planet"
+  },
+  "developer": "miHoYo",
+  "publisher": "HoYoverse",
+  "description": {
+    "en": "Your Little Planet, a Whole Universe!\n\nPetit Planet is HoYoverse’s first free-to-play, multiplatform planet-life simulation game. Build your own home, live alongside adorable furry neighbors, and discover the endless possibilities that life on this little planet has to offer!\n\nYour Planet, Your Canvas\nOn your little planet, you can shape every detail and decorate it with your favorite colors and styles. As life becomes more vibrant, you’ll earn Luca, allowing you to transform the sky, grass, and beach. This power, born from the bonds you forge with your neighbors, can turn your planet into the home of your dreams.",
+    "es": "Tu pequeño planeta, ¡todo un universo!\n\nPetit Planet es el primer juego multiplataforma y gratuito de simulación de vida planetaria lanzado por HoYoverse. ¡Puedes construir tu hogar, convivir con vecinos peluditos y descubrir el sinfín de posibilidades que te ofrece la vida en este miniplaneta!\n\nQue tu planeta sea tu lienzo\nEn tu miniplaneta, puedes definirlo todo y decorarlo con tus colores y estilos favoritos. Conforme la vida se vuelva más animada, obtendrás Luca, con lo que podrás transformar el cielo, la hierba y la playa. Este poder, procedente del vínculo establecido con tus vecinos, puede hacer de tu planeta el hogar de tus sueños."
+  },
+  "tags": [
+    "simulation",
+    "management",
+    "stylized",
+    "cartoon",
+    "cute"
+  ],
+  "media": {
+    "logo": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/petit-planet/logo.avif",
+    "poster": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/petit-planet/poster.avif",
+    "store": {
+      "provider": "google-play",
+      "id": "com.HoYoverse.Planet"
+    }
+  },
+  "library": {
+    "folder_name": "Petit Planet"
+  },
+  "source": {
+    "vendor": "hoyoverse",
+    "biz": "hyg_global",
+    "game_id": "viiywh5G2H",
+    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/hyg_global.json"
+  },
+  "install": {
+    "executables": [
+      "PetitPlanet.exe"
+    ],
+    "executable_subdirs": [],
+    "discovery_hints": [
+      "petit"
+    ]
+  },
+  "launch": {
+    "compat_config": "noxalia",
+    "steam_game_id": "0"
+  },
+  "features": {
+    "fps_unlock": {
+      "unlocker_id": "hyg_global",
+      "presets": [
+        75,
+        90,
+        100,
+        120,
+        144,
+        165,
+        240
+      ],
+      "custom": {
+        "min": 10,
+        "max": 1000
+      },
+      "default": 120,
+      "uses_delays": true,
+      "vsync_toggle": true,
+      "game_dir": "executable_dir",
+      "registry": null
+    },
+    "voice_packs": {
+      "languages": [
+        "en-us",
+        "ja-jp",
+        "ko-kr",
+        "zh-cn"
+      ],
+      "default": [
+        "en-us"
+      ]
+    }
+  },
+  "settings": {
+    "overrides": {},
+    "options": []
+  }
+}

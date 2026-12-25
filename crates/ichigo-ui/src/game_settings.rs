@@ -1,0 +1,900 @@
+use adw::prelude::*;
+use gtk::{gio, glib, Align, Box, Button, Entry, Orientation, Switch};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+
+use crate::fps_settings::FpsControls;
+use crate::labels::Labeled;
+use crate::location::{ensure_usable, FolderChoice};
+use crate::option_controls::OptionControls;
+use crate::widgets::{present_notice, selected_string, suffix_row};
+use ichigo_downloads::{self as downloads, InstallEvent};
+use ichigo_games::catalog::GameCatalogEntry;
+use ichigo_games::library as games;
+use ichigo_launcher::{GameLauncher, Purpose, WaylandPlan};
+use ichigo_locale::fl;
+use ichigo_runners::RunnerProvider;
+use ichigo_runners::RunnerService;
+
+/// Environment-variable rows: name entry, value entry and the row that holds them.
+pub(crate) type EnvRows = Rc<RefCell<Vec<(Entry, Entry, adw::PreferencesRow)>>>;
+
+/// `on_closed` runs when the dialog is gone, after its settings were saved.
+pub(crate) fn open_game_settings(
+    parent: &adw::ApplicationWindow,
+    game: GameCatalogEntry,
+    on_closed: impl Fn() + 'static,
+) {
+    let service = match RunnerService::new() {
+        Ok(service) => service,
+        Err(error) => {
+            present_notice(parent, &fl!("game-error-runners"), Some(&error.to_string()));
+            return;
+        }
+    };
+    let default_path = games::game_path(game.folder_name);
+    let mut settings = games::load_settings(game.id, default_path.clone());
+    if settings.runner.as_deref().unwrap_or("").is_empty()
+        || service
+            .proton_path(settings.runner.as_deref().unwrap_or(""))
+            .is_none()
+    {
+        if let Some(default_runner) = service.default_runner() {
+            settings.runner = Some(default_runner);
+        }
+        let _ = games::save_settings(game.id, &settings);
+    }
+
+    let window = adw::Dialog::builder()
+        .title(fl!("settings-title"))
+        .content_width(crate::layout::PADDED_WINDOW_WIDTH)
+        .content_height(crate::layout::SETTINGS_WINDOW_HEIGHT)
+        .build();
+    let toolbar = adw::ToolbarView::new();
+    let header = adw::HeaderBar::new();
+    toolbar.add_top_bar(&header);
+
+    // Settings are split into pages so the Runner page only holds what concerns the runner.
+    let group = |title: String| {
+        let group = adw::PreferencesGroup::new();
+        group.set_title(&title);
+        group
+    };
+    let performance = group(fl!("settings-group-performance"));
+    let fps_group = group(fl!("settings-group-fps"));
+    let graphics = group(fl!("settings-group-graphics"));
+    let upscaling = group(fl!("settings-group-upscaling"));
+    let gamescope_group = group(fl!("settings-group-gamescope"));
+    let sync_group = group(fl!("settings-group-sync"));
+    sync_group.set_description(Some(&if GameLauncher::ntsync_available() {
+        fl!("settings-sync-detected")
+    } else {
+        fl!("settings-sync-not-detected")
+    }));
+    let gamemode = Switch::new();
+    let fps_unlocker = Switch::new();
+    gamemode.set_active(settings.gamemode);
+    fps_unlocker.set_active(settings.fps_unlocker);
+    let gm_row = suffix_row(
+        &fl!("settings-gamemode-title"),
+        Some(&fl!("settings-gamemode-subtitle")),
+        &gamemode,
+    );
+    let dxvk_hud_values = ichigo_games::library::DxvkHud::options()
+        .map(|value| value.label())
+        .collect::<Vec<_>>();
+    let dxvk_hud_refs = dxvk_hud_values
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    let dxvk_hud_dropdown = gtk::DropDown::from_strings(&dxvk_hud_refs);
+    dxvk_hud_dropdown.set_selected(settings.dxvk_hud.index() as u32);
+    dxvk_hud_dropdown.set_size_request(220, -1);
+    let dxvk_hud_row = suffix_row(
+        &fl!("settings-dxvk-hud-title"),
+        Some(&fl!("settings-dxvk-hud-subtitle")),
+        &dxvk_hud_dropdown,
+    );
+    let fps_row = suffix_row(
+        &fl!("settings-fps-title"),
+        Some(&fl!("settings-fps-subtitle")),
+        &fps_unlocker,
+    );
+    performance.add(&gm_row);
+
+    // FSR: on by default; the quality preset only matters while it is enabled.
+    let fsr_switch = Switch::new();
+    fsr_switch.set_active(settings.fsr);
+    let fsr_row = suffix_row(
+        &fl!("settings-fsr-title"),
+        Some(&fl!("settings-fsr-subtitle")),
+        &fsr_switch,
+    );
+    let fsr_labels = ichigo_games::library::FsrQuality::options()
+        .map(|v| v.label())
+        .collect::<Vec<_>>();
+    let fsr_refs = fsr_labels.iter().map(String::as_str).collect::<Vec<_>>();
+    let fsr_quality_dropdown = gtk::DropDown::from_strings(&fsr_refs);
+    fsr_quality_dropdown.set_selected(settings.fsr_quality.index() as u32);
+    fsr_quality_dropdown.set_size_request(220, -1);
+    let fsr_quality_row = suffix_row(
+        &fl!("settings-fsr-quality-title"),
+        Some(&fl!("settings-fsr-quality-subtitle")),
+        &fsr_quality_dropdown,
+    );
+    fsr_switch
+        .bind_property("active", &fsr_quality_row, "sensitive")
+        .sync_create()
+        .build();
+    upscaling.add(&fsr_row);
+    upscaling.add(&fsr_quality_row);
+
+    // Gamescope: usable only when the
+    // org.freedesktop.Platform.VulkanLayer.gamescope extension is installed.
+    let gamescope_state = Rc::new(RefCell::new(settings.gamescope.clone()));
+    // What the user asked for; kept even while gamescope is unavailable.
+    let gamescope_wanted = Rc::new(Cell::new(settings.gamescope.enabled));
+    let gamescope_available = Rc::new(Cell::new(false));
+    let gamescope_switch = Switch::new();
+    let gamescope_button = Button::from_icon_name("emblem-system-symbolic");
+    gamescope_button.add_css_class("flat");
+    gamescope_button.set_valign(Align::Center);
+    gamescope_button.set_tooltip_text(Some(&fl!("settings-gamescope-configure")));
+    {
+        let parent_window = window.downgrade();
+        let state = gamescope_state.clone();
+        gamescope_button.connect_clicked(move |_| {
+            if let Some(parent_window) = parent_window.upgrade() {
+                crate::gamescope_settings::open_gamescope_settings(&parent_window, state.clone());
+            }
+        });
+    }
+    // The settings button sits to the left of the toggle. Inside a Box the switch is no longer
+    // centered by `suffix_row`, so it has to be centered here or GTK stretches it vertically.
+    gamescope_switch.set_valign(Align::Center);
+    gamescope_switch.set_hexpand(false);
+    let gamescope_controls = Box::new(Orientation::Horizontal, 6);
+    gamescope_controls.append(&gamescope_button);
+    gamescope_controls.append(&gamescope_switch);
+    let gamescope_row = suffix_row(
+        &fl!("settings-gamescope-title"),
+        Some(&fl!("settings-gamescope-subtitle")),
+        &gamescope_controls,
+    );
+    gamescope_group.add(&gamescope_row);
+    {
+        let available = gamescope_available.clone();
+        let wanted = gamescope_wanted.clone();
+        gamescope_switch.connect_active_notify(move |switch| {
+            // Only a real choice counts: refreshing an unavailable row switches it off silently.
+            if available.get() {
+                wanted.set(switch.is_active());
+            }
+        });
+    }
+    {
+        let found = GameLauncher::gamescope_available();
+        gamescope_available.set(found);
+        gamescope_switch.set_sensitive(found);
+        gamescope_button.set_sensitive(found);
+        gamescope_switch.set_active(found && gamescope_wanted.get());
+        gamescope_row.set_subtitle(&if found {
+            fl!("settings-gamescope-subtitle")
+        } else {
+            fl!("settings-gamescope-missing-sandbox")
+        });
+    }
+
+    let sync_labels = ichigo_games::library::SyncMode::options()
+        .map(|v| v.label())
+        .collect::<Vec<_>>();
+    let sync_refs = sync_labels.iter().map(String::as_str).collect::<Vec<_>>();
+    let sync_dropdown = gtk::DropDown::from_strings(&sync_refs);
+    sync_dropdown.set_selected(settings.sync.index() as u32);
+    sync_dropdown.set_size_request(220, -1);
+    sync_group.add(&suffix_row(
+        &fl!("settings-sync-title"),
+        Some(&fl!("settings-sync-subtitle")),
+        &sync_dropdown,
+    ));
+
+    // The options the game's manifest adds (graphics API, ...). Graphics rows go before the
+    // DXVK HUD row, which a manifest constraint can disable; the other groups are filled once
+    // they exist, below.
+    let option_controls = OptionControls::build(&game, &settings);
+    option_controls.add_rows("graphics", &graphics);
+    graphics.add(&dxvk_hud_row);
+    {
+        let hud_dropdown = dxvk_hud_dropdown.clone();
+        let hud_row = dxvk_hud_row.clone();
+        let normal_subtitle = fl!("settings-dxvk-hud-subtitle");
+        option_controls.constrain_common("dxvk_hud", move |hint| {
+            hud_dropdown.set_sensitive(hint.is_none());
+            hud_row.set_subtitle(hint.unwrap_or(&normal_subtitle));
+        });
+    }
+    // Games the unlocker cannot do anything for do not get the group at all.
+    let fps_controls = game.fps_unlock().map(|support| {
+        fps_group.add(&fps_row);
+        FpsControls::build(support, &settings, &fps_group)
+    });
+
+    let compatibility = adw::PreferencesGroup::new();
+    compatibility.set_title(&fl!("settings-compatibility"));
+    let runner_names = service.default_runner().into_iter().collect::<Vec<_>>();
+    let mut installed_names = Vec::new();
+    for provider in RunnerProvider::ALL {
+        installed_names.extend(service.installed_for(provider));
+    }
+    installed_names.sort();
+    installed_names.dedup();
+    if installed_names.is_empty() {
+        installed_names.extend(runner_names);
+    }
+    let runner_refs = installed_names
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    let runner_dropdown = gtk::DropDown::from_strings(&runner_refs);
+    runner_dropdown.set_size_request(220, -1);
+    if let Some(selected) = settings.runner.as_deref() {
+        if let Some(index) = installed_names.iter().position(|v| v == selected) {
+            runner_dropdown.set_selected(index as u32);
+        }
+    }
+    compatibility.add(&suffix_row(&fl!("settings-runner"), None, &runner_dropdown));
+
+    // Wayland instead of XWayland. What the row shows follows what the launch will do (the same
+    // `WaylandPlan` the launcher uses): a runner that already runs on Wayland (Proton Wineland)
+    // needs no switch, a missing socket makes it unavailable (with the remedy, which for Flatpak
+    // is the `--socket=wayland` permission) and gamescope needs `--expose-wayland`. The user's
+    // choice is kept while the row is locked, so it comes back when the cause goes away.
+    let wayland_wanted = Rc::new(Cell::new(settings.wayland));
+    // Only a real choice counts: locking the row switches it on or off silently.
+    let wayland_editable = Rc::new(Cell::new(false));
+    let wayland_switch = Switch::new();
+    let wayland_row = suffix_row(
+        &fl!("settings-wayland-title"),
+        Some(&fl!("settings-wayland-subtitle")),
+        &wayland_switch,
+    );
+    graphics.add(&wayland_row);
+    {
+        let editable = wayland_editable.clone();
+        let wanted = wayland_wanted.clone();
+        wayland_switch.connect_active_notify(move |switch| {
+            if editable.get() {
+                wanted.set(switch.is_active());
+            }
+        });
+    }
+    let refresh_wayland = {
+        let service = service.clone();
+        let runner_dropdown = runner_dropdown.clone();
+        let gamescope_switch = gamescope_switch.clone();
+        let gamescope_state = gamescope_state.clone();
+        let switch = wayland_switch.clone();
+        let row = wayland_row.clone();
+        let wanted = wayland_wanted.clone();
+        let editable = wayland_editable.clone();
+        Rc::new(move || {
+            let provider =
+                selected_string(&runner_dropdown).and_then(|name| service.provider_for(&name));
+            let gamescope_args = gamescope_switch
+                .is_active()
+                .then(|| gamescope_state.borrow().args());
+            let plan = WaylandPlan::decide(
+                true,
+                provider.is_some_and(RunnerProvider::wayland_by_default),
+                gamescope_args.as_deref(),
+                GameLauncher::wayland_socket_available,
+            );
+            editable.set(false);
+            match plan {
+                WaylandPlan::RunnerDefault => {
+                    switch.set_sensitive(false);
+                    switch.set_active(true);
+                    row.set_subtitle(&fl!(
+                        "settings-wayland-runner-default",
+                        runner = provider.map_or_else(String::new, |p| p.display_name().to_owned())
+                    ));
+                }
+                WaylandPlan::NoSocket => {
+                    switch.set_sensitive(false);
+                    switch.set_active(false);
+                    row.set_subtitle(&GameLauncher::wayland_missing_message());
+                }
+                other => {
+                    switch.set_sensitive(true);
+                    switch.set_active(wanted.get());
+                    editable.set(true);
+                    row.set_subtitle(&if other == WaylandPlan::GamescopeWithoutWayland {
+                        fl!("settings-wayland-gamescope")
+                    } else {
+                        fl!("settings-wayland-subtitle")
+                    });
+                }
+            }
+        })
+    };
+    (*refresh_wayland)();
+    {
+        let refresh = refresh_wayland.clone();
+        runner_dropdown.connect_selected_notify(move |_| (*refresh)());
+    }
+    {
+        let refresh = refresh_wayland.clone();
+        gamescope_switch.connect_active_notify(move |_| (*refresh)());
+    }
+    let remake = Button::with_label(&fl!("settings-remake-prefix-button"));
+    compatibility.add(&suffix_row(
+        &fl!("settings-remake-prefix-title"),
+        Some(&fl!("settings-remake-prefix-subtitle")),
+        &remake,
+    ));
+    {
+        let game_id = game.id.to_string();
+        let runner_dropdown = runner_dropdown.clone();
+        let service = service.clone();
+        remake.connect_clicked(move |button| {
+            if let Some(runner) = selected_string(&runner_dropdown) {
+                // A prefix holds a whole Windows tree: delete it off the UI thread, and keep the
+                // button disabled until it is gone so a launch cannot start in a half-deleted one.
+                // With updatable runners this is the prefix shared by every version of the runner.
+                let prefix = GameLauncher::compat_dir(
+                    &game_id,
+                    &GameLauncher::prefix_name(&service, &runner),
+                );
+                let (sender, receiver) = async_channel::bounded(1);
+                button.set_sensitive(false);
+                std::thread::spawn(move || {
+                    let _ = std::fs::remove_dir_all(prefix);
+                    let _ = sender.send_blocking(());
+                });
+                let button = button.clone();
+                glib::MainContext::default().spawn_local(async move {
+                    let _ = receiver.recv().await;
+                    button.set_sensitive(true);
+                });
+            }
+        });
+    }
+
+    let installation = adw::PreferencesGroup::new();
+    installation.set_title(&fl!("settings-installation"));
+    let path_entry = Entry::new();
+    path_entry.set_editable(false);
+    path_entry.set_width_chars(30);
+    path_entry.set_max_width_chars(30);
+    let browse = Button::from_icon_name("folder-open-symbolic");
+    browse.set_valign(Align::Center);
+    browse.set_tooltip_text(Some(&fl!("settings-location-choose")));
+    let path_box = Box::new(Orientation::Horizontal, 6);
+    path_box.append(&path_entry);
+    path_box.append(&browse);
+    let location_row = suffix_row(&fl!("settings-location-title"), None, &path_box);
+    installation.add(&location_row);
+    // What is shown is the real folder on the host; what the launcher opens is whichever path
+    // reaches it from here (see `ichigo_core::access::Location`).
+    let folder = FolderChoice::new(path_entry.clone(), location_row, settings.location.clone());
+
+    let open_game_folder = Button::with_label(&fl!("settings-open-button"));
+    installation.add(&suffix_row(
+        &fl!("settings-open-game-folder-title"),
+        Some(&fl!("settings-open-game-folder-subtitle")),
+        &open_game_folder,
+    ));
+    {
+        let window = window.clone();
+        let folder = folder.clone();
+        open_game_folder.connect_clicked(move |_| open_folder(&window, folder.current()));
+    }
+
+    let repair_button = Button::with_label(&fl!("settings-repair-title"));
+    repair_button.set_icon_name("view-refresh-symbolic");
+    repair_button.set_sensitive(downloads::is_fully_downloaded(&game, &settings.path));
+    installation.add(&suffix_row(
+        &fl!("settings-repair-title"),
+        Some(&fl!("settings-repair-subtitle")),
+        &repair_button,
+    ));
+    {
+        let parent = parent.clone();
+        let game_for_repair = game;
+        let repair_button = repair_button.clone();
+        repair_button.clone().connect_clicked(move |_| {
+            if downloads::is_downloading(game_for_repair.id) {
+                return;
+            }
+            let settings = games::load_settings(
+                game_for_repair.id,
+                games::game_path(game_for_repair.folder_name),
+            );
+            if !ensure_usable(&parent, &settings, Purpose::Play) {
+                return;
+            }
+            let token = Arc::new(AtomicBool::new(false));
+            let (tx, rx) = async_channel::unbounded::<InstallEvent>();
+            repair_button.set_sensitive(false);
+            repair_button.set_label(&fl!("settings-repair-running"));
+            downloads::repair_game(game_for_repair, settings.path, token, tx);
+            let button = repair_button.clone();
+            let parent = parent.clone();
+            glib::MainContext::default().spawn_local(async move {
+                while let Ok(event) = rx.recv().await {
+                    if let InstallEvent::Finished(result) = event {
+                        button.set_sensitive(true);
+                        button.set_label(&fl!("settings-repair-title"));
+                        match result {
+                            Ok(()) => present_notice(
+                                &parent,
+                                &fl!("settings-repair-done"),
+                                Some(&fl!("settings-repair-done-detail")),
+                            ),
+                            Err(error) => present_notice(
+                                &parent,
+                                &fl!("settings-repair-failed"),
+                                Some(&error.to_string()),
+                            ),
+                        }
+                        break;
+                    }
+                }
+            });
+        });
+    }
+    {
+        let (folder, window) = (folder.clone(), window.clone());
+        browse.connect_clicked(move |_| folder.pick(&window));
+    }
+
+    // Wish history (Genshin Impact, Honkai: Star Rail, Zenless Zone Zero): copies the link the
+    // game keeps in its web cache once the history has been opened in game. Games without such
+    // a link get no group. It reads the folder as it is shown in the location row above.
+    let wishes = {
+        let folder = folder.clone();
+        crate::wish_settings::build_group(game, &window, move || folder.current())
+    };
+
+    // Launch: what is handed to the game and to the system when it starts.
+    let launch = adw::PreferencesGroup::new();
+    launch.set_title(&fl!("settings-launch-group"));
+    let launch_args_entry = Entry::new();
+    launch_args_entry.set_text(&settings.launch_args);
+    launch_args_entry.set_placeholder_text(Some(&fl!("settings-launch-args-placeholder")));
+    launch_args_entry.set_width_chars(26);
+    launch.add(&suffix_row(
+        &fl!("settings-launch-args-title"),
+        Some(&fl!("settings-launch-args-subtitle")),
+        &launch_args_entry,
+    ));
+    let wrapper_entry = Entry::new();
+    wrapper_entry.set_text(&settings.wrapper);
+    wrapper_entry.set_placeholder_text(Some(&fl!("settings-wrapper-placeholder")));
+    wrapper_entry.set_width_chars(26);
+    let wrapper_row = suffix_row(
+        &fl!("settings-wrapper-title"),
+        Some(&fl!("settings-wrapper-subtitle")),
+        &wrapper_entry,
+    );
+    launch.add(&wrapper_row);
+    // MangoHud is asked for through the command prefix, so there is no switch to grey out like
+    // gamescope's: when the prefix names `mangohud` and it does not exist where the game runs
+    // (the sandbox extension, or the system's package), the row says what to install. The launch
+    // itself is refused with the same message. Availability is looked up once, since it can
+    // start a process and the check runs while the user types.
+    let mangohud_found: Rc<Cell<Option<bool>>> = Rc::new(Cell::new(None));
+    let refresh_wrapper = {
+        let entry = wrapper_entry.clone();
+        let row = wrapper_row.clone();
+        Rc::new(move || {
+            let problem = if GameLauncher::wrapper_uses_mangohud(entry.text().as_str()) {
+                let mut known = mangohud_found.get();
+                let found = *known.get_or_insert_with(GameLauncher::mangohud_available);
+                mangohud_found.set(known);
+                (!found).then(GameLauncher::mangohud_missing_message)
+            } else {
+                None
+            };
+            row.set_subtitle(&problem.unwrap_or_else(|| fl!("settings-wrapper-subtitle")));
+        })
+    };
+    (*refresh_wrapper)();
+    {
+        let refresh = refresh_wrapper.clone();
+        wrapper_entry.connect_changed(move |_| (*refresh)());
+    }
+    let dedicated_gpu = Switch::new();
+    dedicated_gpu.set_active(settings.dedicated_gpu);
+    launch.add(&suffix_row(
+        &fl!("settings-dedicated-gpu-title"),
+        Some(&fl!("settings-dedicated-gpu-subtitle")),
+        &dedicated_gpu,
+    ));
+
+    // Maintenance: folders, caches, logs and a way back to the defaults.
+    let maintenance = adw::PreferencesGroup::new();
+    maintenance.set_title(&fl!("settings-maintenance-group"));
+    let selected_runner = {
+        let runner_dropdown = runner_dropdown.clone();
+        move || selected_string(&runner_dropdown)
+    };
+
+    let open_prefix = Button::with_label(&fl!("settings-open-button"));
+    maintenance.add(&suffix_row(
+        &fl!("settings-open-prefix-title"),
+        Some(&fl!("settings-open-prefix-subtitle")),
+        &open_prefix,
+    ));
+    {
+        let window = window.clone();
+        let game_id = game.id.to_string();
+        let selected_runner = selected_runner.clone();
+        let service = service.clone();
+        open_prefix.connect_clicked(move |_| {
+            let Some(runner) = selected_runner() else {
+                return;
+            };
+            let prefix =
+                GameLauncher::compat_dir(&game_id, &GameLauncher::prefix_name(&service, &runner));
+            if prefix.is_dir() {
+                open_folder(&window, prefix);
+            } else {
+                present_notice(&window, &fl!("settings-prefix-missing"), None);
+            }
+        });
+    }
+
+    let open_logs = Button::with_label(&fl!("settings-open-button"));
+    maintenance.add(&suffix_row(
+        &fl!("settings-open-logs-title"),
+        Some(&fl!("settings-open-logs-subtitle")),
+        &open_logs,
+    ));
+    {
+        let window = window.clone();
+        open_logs.connect_clicked(move |_| {
+            let dir = ichigo_core::settings::logs_dir();
+            let _ = std::fs::create_dir_all(&dir);
+            open_folder(&window, dir);
+        });
+    }
+
+    let clear_shaders = Button::with_label(&fl!("settings-shader-cache-button"));
+    maintenance.add(&suffix_row(
+        &fl!("settings-shader-cache-title"),
+        Some(&fl!("settings-shader-cache-subtitle")),
+        &clear_shaders,
+    ));
+    {
+        let window = window.clone();
+        let game_id = game.id.to_string();
+        let selected_runner = selected_runner.clone();
+        let service = service.clone();
+        clear_shaders.connect_clicked(move |button| {
+            let Some(runner) = selected_runner() else {
+                return;
+            };
+            let cache =
+                GameLauncher::compat_dir(&game_id, &GameLauncher::prefix_name(&service, &runner))
+                    .join("shadercache");
+            // A shader cache can hold thousands of files: measure and delete it off the UI thread.
+            let (sender, receiver) = async_channel::bounded(1);
+            button.set_sensitive(false);
+            std::thread::spawn(move || {
+                let freed = ichigo_core::fs::dir_size(&cache);
+                let result = if cache.exists() {
+                    std::fs::remove_dir_all(&cache)
+                } else {
+                    Ok(())
+                };
+                let _ = sender.send_blocking((freed, result.map_err(|error| error.to_string())));
+            });
+            let (window, button) = (window.clone(), button.clone());
+            glib::MainContext::default().spawn_local(async move {
+                let outcome = receiver.recv().await;
+                button.set_sensitive(true);
+                let Ok((freed, result)) = outcome else {
+                    return;
+                };
+                match result {
+                    Ok(()) => present_notice(
+                        &window,
+                        &fl!("settings-shader-cache-done"),
+                        Some(&fl!(
+                            "settings-shader-cache-done-detail",
+                            size = ichigo_core::format::size_label(freed)
+                        )),
+                    ),
+                    Err(error) => present_notice(
+                        &window,
+                        &fl!("settings-shader-cache-failed"),
+                        Some(&error.to_string()),
+                    ),
+                }
+            });
+        });
+    }
+
+    let proton_log = Switch::new();
+    proton_log.set_active(settings.proton_log);
+    maintenance.add(&suffix_row(
+        &fl!("settings-proton-log-title"),
+        Some(&fl!("settings-proton-log-subtitle")),
+        &proton_log,
+    ));
+
+    // Reset: the close handler below normally saves everything, so a reset must switch it off.
+    let skip_save = Rc::new(Cell::new(false));
+    let reset_button = Button::with_label(&fl!("settings-reset-button"));
+    reset_button.add_css_class("destructive-action");
+    maintenance.add(&suffix_row(
+        &fl!("settings-reset-title"),
+        Some(&fl!("settings-reset-subtitle")),
+        &reset_button,
+    ));
+    {
+        let window = window.clone();
+        let game_id = game.id.to_string();
+        let skip_save = skip_save.clone();
+        let folder = folder.clone();
+        let selected_runner = selected_runner.clone();
+        reset_button.connect_clicked(move |_| {
+            let dialog = adw::AlertDialog::builder()
+                .heading(fl!("settings-reset-confirm"))
+                .body(fl!("settings-reset-confirm-detail"))
+                .build();
+            let (cancel, reset) = (fl!("settings-reset-cancel"), fl!("settings-reset-button"));
+            dialog.add_response("cancel", &cancel);
+            dialog.add_response("reset", &reset);
+            dialog.set_close_response("cancel");
+            dialog.set_default_response(Some("cancel"));
+            let window = window.clone();
+            let game_id = game_id.clone();
+            let skip_save = skip_save.clone();
+            // The installation folder and the runner are not "preferences": losing them would
+            // leave the game unplayable, so they survive the reset.
+            let keep_location = folder.location();
+            let keep_runner = selected_runner();
+            let window_to_close = window.clone();
+            dialog.choose(Some(&window), None::<&gio::Cancellable>, move |choice| {
+                if choice.as_str() != "reset" {
+                    return;
+                }
+                let mut fresh = games::GameSettings {
+                    runner: keep_runner,
+                    ..Default::default()
+                };
+                fresh.set_location(keep_location);
+                if let Err(error) = games::save_settings(&game_id, &fresh) {
+                    tracing::warn!("Could not reset settings: {error}");
+                    return;
+                }
+                skip_save.set(true);
+                window_to_close.close();
+            });
+        });
+    }
+
+    let environment = adw::PreferencesGroup::new();
+    environment.set_title(&fl!("settings-env-title"));
+    let env_rows: EnvRows = Rc::new(RefCell::new(Vec::new()));
+    let add_environment = Button::with_label(&fl!("common-add"));
+    environment.add(&suffix_row(
+        &fl!("settings-env-add"),
+        None,
+        &add_environment,
+    ));
+    for (name, value) in &settings.environment {
+        add_environment_row(&environment, &env_rows, name, value);
+    }
+    {
+        let environment = environment.clone();
+        let env_rows = env_rows.clone();
+        add_environment
+            .connect_clicked(move |_| add_environment_row(&environment, &env_rows, "", ""));
+    }
+
+    option_controls.add_rows("compatibility", &compatibility);
+    option_controls.add_rows("advanced", &environment);
+    option_controls.connect_constraints();
+
+    let stack = adw::ViewStack::new();
+    let add_page = |name: &str, title: String, icon: &str, groups: &[&adw::PreferencesGroup]| {
+        let page = adw::PreferencesPage::new();
+        for group in groups {
+            page.add(*group);
+        }
+        stack.add_titled_with_icon(&page, Some(name), &title, icon);
+    };
+    let mut general_groups = vec![&installation];
+    general_groups.extend(wishes.as_ref());
+    general_groups.extend([&launch, &maintenance]);
+    add_page(
+        "general",
+        fl!("settings-page-general"),
+        "folder-symbolic",
+        &general_groups,
+    );
+    add_page(
+        "runner",
+        fl!("settings-page-runner"),
+        "system-run-symbolic",
+        &[&compatibility, &sync_group],
+    );
+    add_page(
+        "graphics",
+        fl!("settings-page-graphics"),
+        "video-display-symbolic",
+        &[&graphics, &upscaling, &gamescope_group],
+    );
+    let mut performance_groups = vec![&performance];
+    if fps_controls.is_some() {
+        performance_groups.push(&fps_group);
+    }
+    add_page(
+        "performance",
+        fl!("settings-page-performance"),
+        "speedometer-symbolic",
+        &performance_groups,
+    );
+    add_page(
+        "advanced",
+        fl!("settings-page-advanced"),
+        "utilities-terminal-symbolic",
+        &[&environment],
+    );
+    let switcher = adw::ViewSwitcher::builder()
+        .stack(&stack)
+        .policy(adw::ViewSwitcherPolicy::Wide)
+        .build();
+    header.set_title_widget(Some(&switcher));
+    toolbar.set_content(Some(&stack));
+    window.set_child(Some(&toolbar));
+
+    let game_id = game.id.to_string();
+    let folder_for_save = folder.clone();
+    window.connect_closed(move |_| {
+        if skip_save.get() {
+            return;
+        }
+        let mut saved = games::load_settings(&game_id, default_path.clone());
+        saved.gamemode = gamemode.is_active();
+        saved.dxvk_hud =
+            ichigo_games::library::DxvkHud::from_index(dxvk_hud_dropdown.selected() as usize);
+        saved.fps_unlocker = fps_controls.is_some() && fps_unlocker.is_active();
+        saved.fsr = fsr_switch.is_active();
+        saved.fsr_quality =
+            ichigo_games::library::FsrQuality::from_index(fsr_quality_dropdown.selected() as usize);
+        saved.sync = ichigo_games::library::SyncMode::from_index(sync_dropdown.selected() as usize);
+        saved.wayland = wayland_wanted.get();
+        saved.gamescope = gamescope_state.borrow().clone();
+        saved.gamescope.enabled = gamescope_wanted.get();
+        saved.launch_args = launch_args_entry.text().trim().to_string();
+        saved.wrapper = wrapper_entry.text().trim().to_string();
+        saved.dedicated_gpu = dedicated_gpu.is_active();
+        saved.proton_log = proton_log.is_active();
+        option_controls.apply(&mut saved);
+        if let Some(controls) = &fps_controls {
+            controls.apply(&mut saved);
+        }
+        saved.runner = selected_string(&runner_dropdown);
+        saved.set_location(folder_for_save.location());
+        saved.environment.clear();
+        for (name, value, row) in env_rows.borrow().iter() {
+            if row.is_visible() && !name.text().is_empty() {
+                saved
+                    .environment
+                    .insert(name.text().to_string(), value.text().to_string());
+            }
+        }
+        if let Err(error) = games::save_settings(&game_id, &saved) {
+            tracing::warn!("Could not save settings: {error}");
+        }
+    });
+    window.connect_closed(move |_| on_closed());
+    window.present(Some(parent));
+}
+
+/// Opens a folder in the user's file manager (through the portal inside Flatpak).
+fn open_folder(parent: &impl IsA<gtk::Widget>, path: std::path::PathBuf) {
+    let launcher = gtk::FileLauncher::new(Some(&gio::File::for_path(&path)));
+    let root = parent.root();
+    let parent_window = root
+        .as_ref()
+        .and_then(|root| root.downcast_ref::<gtk::Window>());
+    launcher.launch(parent_window, None::<&gio::Cancellable>, move |result| {
+        if let Err(error) = result {
+            tracing::warn!("Could not open {}: {error}", path.display());
+        }
+    });
+}
+
+/// Convenience for copy and paste: text such as `A=1 B=2 %command%` pasted into the variable entry
+/// fills this row with `A` and `1` and adds a row for each further assignment. The rules are in
+/// `ichigo_games::environment`; text that is not a list of assignments is left alone, and so is
+/// anything typed by hand. Typing and backspace change the length by one; a paste (also over a
+/// selection) changes it by more, and only then is the text looked at.
+fn split_pasted_assignments(
+    name_entry: &Entry,
+    value_entry: &Entry,
+    group: &adw::PreferencesGroup,
+    rows: &EnvRows,
+) {
+    // Weak references: the entry (owned by `group`) keeps this closure, so a strong reference to
+    // the group or the rows would be a cycle that outlives the dialog.
+    let group = group.downgrade();
+    let rows = Rc::downgrade(rows);
+    let value_entry = value_entry.clone();
+    let previous_length = Rc::new(Cell::new(name_entry.text().chars().count()));
+    let applying = Rc::new(Cell::new(false));
+    name_entry.connect_changed(move |entry| {
+        if applying.get() {
+            return;
+        }
+        let text = entry.text();
+        let length = text.chars().count();
+        if length.abs_diff(previous_length.replace(length)) < 2 {
+            return;
+        }
+        let Some(assignments) = ichigo_games::environment::parse_assignments(&text) else {
+            return;
+        };
+        let (Some(group), Some(rows)) = (group.upgrade(), rows.upgrade()) else {
+            return;
+        };
+        // `set_text` emits `changed` again: this guard keeps the handler from reading its own edit.
+        applying.set(true);
+        let mut assignments = assignments.into_iter();
+        if let Some((name, value)) = assignments.next() {
+            entry.set_text(&name);
+            entry.set_position(-1);
+            value_entry.set_text(&value);
+        }
+        for (name, value) in assignments {
+            add_environment_row(&group, &rows, &name, &value);
+        }
+        previous_length.set(entry.text().chars().count());
+        applying.set(false);
+    });
+}
+
+pub(crate) fn add_environment_row(
+    group: &adw::PreferencesGroup,
+    rows: &EnvRows,
+    name: &str,
+    value: &str,
+) {
+    let row = adw::PreferencesRow::new();
+    row.set_activatable(false);
+    let box_ = Box::new(Orientation::Horizontal, 8);
+    box_.set_margin_top(8);
+    box_.set_margin_bottom(8);
+    box_.set_margin_start(12);
+    box_.set_margin_end(12);
+    let name_entry = Entry::new();
+    name_entry.set_placeholder_text(Some(&fl!("settings-env-variable")));
+    name_entry.set_text(name);
+    name_entry.set_hexpand(true);
+    name_entry.set_valign(Align::Center);
+    let value_entry = Entry::new();
+    value_entry.set_placeholder_text(Some(&fl!("settings-env-value")));
+    value_entry.set_text(value);
+    value_entry.set_hexpand(true);
+    value_entry.set_valign(Align::Center);
+    let remove = Button::from_icon_name("user-trash-symbolic");
+    remove.add_css_class("destructive-action");
+    remove.set_valign(Align::Center);
+    remove.set_tooltip_text(Some(&fl!("settings-env-remove")));
+    box_.append(&name_entry);
+    box_.append(&value_entry);
+    box_.append(&remove);
+    row.set_child(Some(&box_));
+    group.add(&row);
+    split_pasted_assignments(&name_entry, &value_entry, group, rows);
+    let row_for_remove = row.clone();
+    remove.connect_clicked(move |_| row_for_remove.set_visible(false));
+    rows.borrow_mut().push((name_entry, value_entry, row));
+}

@@ -1,0 +1,24 @@
+[package]
+name = "ichigo-ui"
+description = "GTK 4 / libadwaita user interface of Ichigo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+adw.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+ichigo-core.workspace = true
+ichigo-downloads.workspace = true
+ichigo-games.workspace = true
+ichigo-launcher.workspace = true
+ichigo-locale.workspace = true
+ichigo-media.workspace = true
+ichigo-runners.workspace = true
+gio.workspace = true
+glib.workspace = true
+gtk.workspace = true
+tracing.workspace = true

@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "base_url": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main",
+  "default_language": "en",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "vocabulary": {
+    "tags": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tags.json",
+    "audio_languages": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/audio_languages.json"
+  },
+  "common_settings": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/common/settings.json",
+  "games": [
+    {
+      "id": "genshin-impact",
+      "order": 10,
+      "name": {
+        "en": "Genshin Impact",
+        "es": "Genshin Impact"
+      },
+      "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/genshin-impact/game.json"
+    },
+    {
+      "id": "honkai-star-rail",
+      "order": 20,
+      "name": {
+        "en": "Honkai: Star Rail",
+        "es": "Honkai: Star Rail"
+      },
+      "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/honkai-star-rail/game.json"
+    },
+    {
+      "id": "zenless-zone-zero",
+      "order": 30,
+      "name": {
+        "en": "Zenless Zone Zero",
+        "es": "Zenless Zone Zero"
+      },
+      "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/zenless-zone-zero/game.json"
+    },
+    {
+      "id": "honkai-impact-3rd",
+      "order": 40,
+      "name": {
+        "en": "Honkai Impact 3rd",
+        "es": "Honkai Impact 3rd"
+      },
+      "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/honkai-impact-3rd/game.json"
+    },
+    {
+      "id": "wuthering-waves",
+      "order": 50,
+      "name": {
+        "en": "Wuthering Waves",
+        "es": "Wuthering Waves"
+      },
+      "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/wuthering-waves/game.json"
+    },
+    {
+      "id": "petit-planet",
+      "order": 60,
+      "name": {
+        "en": "Petit Planet",
+        "es": "Petit Planet"
+      },
+      "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/petit-planet/game.json"
+    }
+  ],
+  "revisions": {
+    "common/settings.json": "187cc26fa3872946",
+    "games/genshin-impact/game.json": "71efdd96b660a56a",
+    "games/genshin-impact/logo.avif": "4c794ef3fb974bb3",
+    "games/genshin-impact/poster.avif": "ddc0f7268f8cda33",
+    "games/honkai-impact-3rd/game.json": "acfecd35bf818159",
+    "games/honkai-impact-3rd/logo.avif": "6f384d43f6b34ee5",
+    "games/honkai-impact-3rd/poster.avif": "feb797b7c563903a",
+    "games/honkai-star-rail/game.json": "04ea65c5879546cc",
+    "games/honkai-star-rail/logo.avif": "c3aaf8ddfdae979e",
+    "games/honkai-star-rail/poster.avif": "78a3ae79609c4f0d",
+    "games/petit-planet/game.json": "e39d831213d11be5",
+    "games/petit-planet/logo.avif": "d144d00069221eac",
+    "games/petit-planet/poster.avif": "b7a5d241c2ee0a93",
+    "games/wuthering-waves/game.json": "fdfc925ad49d8d33",
+    "games/wuthering-waves/logo.avif": "a84cc91c5bc347da",
+    "games/wuthering-waves/poster.avif": "c8278dc56a3e048b",
+    "games/zenless-zone-zero/game.json": "c35eac3e5dca2b28",
+    "games/zenless-zone-zero/logo.avif": "e13c773e6bac0d79",
+    "games/zenless-zone-zero/poster.avif": "80931600d27c0b63",
+    "vocabulary/audio_languages.json": "efcd1c0e50084207",
+    "vocabulary/tag-icons/action.svg": "397ff3fd638c0589",
+    "vocabulary/tag-icons/adventure.svg": "026a0429b68e45d7",
+    "vocabulary/tag-icons/cartoon.svg": "55d24bd98272f900",
+    "vocabulary/tag-icons/cute.svg": "63cd472f4e8bc566",
+    "vocabulary/tag-icons/fantasy.svg": "3a4bb0fce9a8c6e1",
+    "vocabulary/tag-icons/gacha.svg": "ed65358ed8ada949",
+    "vocabulary/tag-icons/management.svg": "404889654f8fd166",
+    "vocabulary/tag-icons/multiplayer.svg": "16f0676c2a8d9ff7",
+    "vocabulary/tag-icons/open-world.svg": "d2e58c2cc360173e",
+    "vocabulary/tag-icons/rpg.svg": "bbc3e7960e947e7e",
+    "vocabulary/tag-icons/sci-fi.svg": "ed8c6b89f2770734",
+    "vocabulary/tag-icons/simulation.svg": "f99bfd2ec2a0bccd",
+    "vocabulary/tag-icons/stylized.svg": "dbdbd7fc74d6a763",
+    "vocabulary/tag-icons/turn-based.svg": "16de8e65875e876b",
+    "vocabulary/tags.json": "3ae08e1e8c652f4e"
+  }
+}

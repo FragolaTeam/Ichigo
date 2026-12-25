@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "id": "wuthering-waves",
+  "order": 50,
+  "name": {
+    "en": "Wuthering Waves",
+    "es": "Wuthering Waves"
+  },
+  "developer": "Kuro Games",
+  "publisher": "Kuro Games",
+  "description": {
+    "en": "Wuthering Waves is an open-world action RPG rich in story and offering a high degree of freedom. You awaken as the Rover, accompanied by a vibrant cast of Resonators, on a journey to recover your lost memories, explore the world, and transform it.\n\nWelcome, Rover.\nThe tide recedes, leaving behind a heavy silence.\nStruck by the Lament, humanity suffers as though stranded upon a reef.\nYet it fights back with a cry that shatters the silence.\nThe calamity that brings destruction also heralds rebirth.\nA new world has been born.\nRover, this is only the beginning of the story—your story.\nFriends to meet, foes to defeat, new powers to acquire, hidden truths to uncover, and spectacles unlike anything ever seen before.\nA vast world of endless possibilities awaits you. But the choice is yours.\nBe the answer, be the leader, and follow the sounds toward a new future.\nWe set forth as the tide rises and falls.\nArise, Rover. This is your odyssey.",
+    "es": "Wuthering Waves es un juego de rol de mundo abierto lleno de historias y que permite un alto grado de libertad de juego. Despiertas como Errante, acompañado de un elenco vibrante de Resonadores, en un viaje para recuperar tus recuerdos perdidos, explorar y transformar el mundo.\n\nTe damos la bienvenida, Errante.\nLa marea desciende dejando un silencio pesado.\nGolpeada por el Lamento, la humanidad sufre como si se hubiera encallado en un arrecife.\nSin embargo, contraataca con un grito que rompe el silencio.\nLa calamidad que trae la destrucción también envía el resurgimiento.\nUn nuevo mundo ha nacido.\nErrante, este es solo el comienzo de la historia, la tuya.\nAmigos que conocer, adversarios que derrotar, poderes nuevos que obtener, verdades secretas que descubrir y espectáculos nunca antes vistos que contemplar.\nUn mundo inmenso de infinitas posibilidades te aguarda. Pero la elección es tuya.\nSé la respuesta, sé el líder y sigue los sonidos para llegar a un nuevo futuro.\nPartimos mientras la marea sube y baja.\nLevántate, Errante, esta es tu odisea."
+  },
+  "tags": [
+    "action",
+    "rpg",
+    "open-world",
+    "adventure",
+    "multiplayer",
+    "sci-fi",
+    "gacha"
+  ],
+  "media": {
+    "logo": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/wuthering-waves/logo.avif",
+    "poster": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/wuthering-waves/poster.avif",
+    "store": {
+      "provider": "google-play",
+      "id": "com.kurogame.wutheringwaves.global"
+    }
+  },
+  "library": {
+    "folder_name": "Wuthering Waves"
+  },
+  "source": {
+    "vendor": "kuro",
+    "biz": "wuwa_global",
+    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/wuwa_global.json"
+  },
+  "install": {
+    "executables": [
+      "Client-Win64-Shipping.exe"
+    ],
+    "executable_subdirs": [
+      "Client/Binaries/Win64"
+    ],
+    "discovery_hints": [
+      "wuthering"
+    ]
+  },
+  "launch": {
+    "compat_config": "noopwr,noxalia",
+    "steam_game_id": "3513350"
+  },
+  "features": {
+    "fps_unlock": {
+      "unlocker_id": "wuwa_global",
+      "presets": [
+        75,
+        90,
+        100,
+        120
+      ],
+      "custom": {
+        "min": 30,
+        "max": 120
+      },
+      "default": 120,
+      "uses_delays": false,
+      "game_dir": "install_root",
+      "registry": null
+    }
+  },
+  "settings": {
+    "overrides": {},
+    "options": [
+      {
+        "id": "graphics_api",
+        "kind": "choice",
+        "group": "graphics",
+        "default": "dx12",
+        "report": true,
+        "label": {
+          "en": "Graphics API",
+          "es": "API gráfica"
+        },
+        "description": {
+          "en": "DirectX 12 is the game's default; switch to DirectX 11 if you have rendering problems or crashes",
+          "es": "DirectX 12 es la opción por defecto del juego; cambia a DirectX 11 si tienes problemas de renderizado o cierres inesperados"
+        },
+        "choices": [
+          {
+            "value": "dx12",
+            "label": {
+              "en": "DirectX 12 (default)",
+              "es": "DirectX 12 (por defecto)"
+            },
+            "launch_args": [
+              "-dx12"
+            ]
+          },
+          {
+            "value": "dx11",
+            "label": {
+              "en": "DirectX 11",
+              "es": "DirectX 11"
+            },
+            "launch_args": [
+              "-dx11"
+            ]
+          }
+        ],
+        "constraints": [
+          {
+            "when": {
+              "option": "graphics_api",
+              "equals": "dx12"
+            },
+            "disable": "dxvk_hud",
+            "hint": {
+              "en": "This option is only available with DirectX 11. For DirectX 12, you can use MangoHud as an alternative.",
+              "es": "Esta opción solo está disponible con DirectX 11. Para DirectX 12 puedes usar MangoHud como alternativa."
+            }
+          }
+        ]
+      },
+      {
+        "id": "resource_tier",
+        "kind": "choice",
+        "group": "graphics",
+        "default": "uhd",
+        "ui": "environment",
+        "environment_key": "ICHIGO_KRQLV",
+        "report": true,
+        "choices": [
+          {
+            "value": "sd",
+            "launch_args": [
+              "-krqlv=sd"
+            ]
+          },
+          {
+            "value": "hd",
+            "launch_args": [
+              "-krqlv=hd"
+            ]
+          },
+          {
+            "value": "uhd",
+            "launch_args": [
+              "-krqlv=uhd"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

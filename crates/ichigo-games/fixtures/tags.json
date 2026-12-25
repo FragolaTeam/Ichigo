@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "tags": {
+    "action": {
+      "label": {
+        "en": "Action",
+        "es": "Acción"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/action.svg"
+    },
+    "adventure": {
+      "label": {
+        "en": "Adventure",
+        "es": "Aventura"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/adventure.svg"
+    },
+    "rpg": {
+      "label": {
+        "en": "RPG",
+        "es": "RPG"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/rpg.svg"
+    },
+    "open-world": {
+      "label": {
+        "en": "Open World",
+        "es": "Mundo abierto"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/open-world.svg"
+    },
+    "turn-based": {
+      "label": {
+        "en": "Turn-based",
+        "es": "Por turnos"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/turn-based.svg"
+    },
+    "multiplayer": {
+      "label": {
+        "en": "Multiplayer",
+        "es": "Multijugador"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/multiplayer.svg"
+    },
+    "fantasy": {
+      "label": {
+        "en": "Fantasy",
+        "es": "Fantasía"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/fantasy.svg"
+    },
+    "sci-fi": {
+      "label": {
+        "en": "Sci-Fi",
+        "es": "Ciencia ficción"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/sci-fi.svg"
+    },
+    "gacha": {
+      "label": {
+        "en": "Gacha",
+        "es": "Gacha"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/gacha.svg"
+    },
+    "simulation": {
+      "label": {
+        "en": "Simulation",
+        "es": "Simulación"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/simulation.svg"
+    },
+    "management": {
+      "label": {
+        "en": "Management",
+        "es": "Gestión"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/management.svg"
+    },
+    "stylized": {
+      "label": {
+        "en": "Stylized",
+        "es": "Estilizados"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/stylized.svg"
+    },
+    "cartoon": {
+      "label": {
+        "en": "Cartoon",
+        "es": "Dibujos"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/cartoon.svg"
+    },
+    "cute": {
+      "label": {
+        "en": "Cute",
+        "es": "Adorable"
+      },
+      "icon": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/vocabulary/tag-icons/cute.svg"
+    }
+  }
+}

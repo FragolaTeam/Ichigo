@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "id": "honkai-star-rail",
+  "order": 20,
+  "name": {
+    "en": "Honkai: Star Rail",
+    "es": "Honkai: Star Rail"
+  },
+  "developer": "miHoYo",
+  "publisher": "HoYoverse",
+  "description": {
+    "en": "Honkai: Star Rail is HoYoverse's space fantasy RPG.\nBoard the Astral Express and discover the infinite wonders of the galaxy on this exciting journey filled with adventure.\nYou will meet new companions across various worlds and even encounter familiar faces. Together, you will have to solve the problems caused by the Stellaron and uncover the secrets it holds. May this journey take us all the way to the stars!\n\nDiscover a universe full of surprises\nThe jump begins in 3, 2, 1! A Space Station filled with sealed curiosities, a planet trapped in eternal winter, a massive fleet hunting abominations, a festival planet lost in a sweet dream, an eternal land with an uncertain fate, and even an arcadia that has fallen into a painting... Every stop aboard the Astral Express offers a unique glimpse into the galaxy! Explore marvelous worlds and civilizations and uncover unimaginable mysteries on this extraordinary journey!",
+    "es": "Honkai: Star Rail es el RPG de fantasía espacial de HoYoverse.\nSube al Expreso Astral y descubre las maravillas infinitas de la galaxia en este viaje lleno de emoción y aventuras.\nConocerás a nuevos compañeros en varios mundos e incluso encontrarás caras conocidas. Juntos tendrán que resolver los problemas causados por el Estelaron y descubrir los secretos que oculta. ¡Que esta travesía nos lleve hasta las estrellas!\n\nDescubre un universo lleno de sorpresas\n¡El salto comienza en 3, 2, 1! Una Estación Espacial con objetos raros sellados, un planeta sumido en un invierno eterno, una flota gigante que caza abominaciones, un planeta de las celebraciones sumido en un dulce sueño, una tierra eterna con un destino incierto, hasta una arcadia que cayó en una pintura... ¡Cada parada del Expreso Astral es una mirada única a la galaxia! ¡Explora mundos y civilizaciones maravillosas y descubre misterios inimaginables en este viaje extraordinario!"
+  },
+  "tags": [
+    "rpg",
+    "turn-based",
+    "adventure",
+    "sci-fi",
+    "gacha"
+  ],
+  "media": {
+    "logo": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/honkai-star-rail/logo.avif",
+    "poster": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/honkai-star-rail/poster.avif",
+    "store": {
+      "provider": "google-play",
+      "id": "com.HoYoverse.hkrpgoversea"
+    }
+  },
+  "library": {
+    "folder_name": "Honkai: Star Rail"
+  },
+  "source": {
+    "vendor": "hoyoverse",
+    "biz": "hkrpg_global",
+    "game_id": "4ziysqXOQ8",
+    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/hkrpg_global.json"
+  },
+  "install": {
+    "executables": [
+      "StarRail.exe"
+    ],
+    "executable_subdirs": [],
+    "discovery_hints": [
+      "starrail"
+    ]
+  },
+  "launch": {
+    "compat_config": "noxalia",
+    "steam_game_id": "0"
+  },
+  "features": {
+    "fps_unlock": {
+      "unlocker_id": "hkrpg_global",
+      "presets": [
+        75,
+        90,
+        100,
+        120
+      ],
+      "custom": {
+        "min": 30,
+        "max": 120
+      },
+      "default": 120,
+      "uses_delays": false,
+      "game_dir": "executable_dir",
+      "registry": {
+        "key": "HKCU\\Software\\Cognosphere\\Star Rail",
+        "prefix": "GraphicsSettings_Model",
+        "fields": [
+          "FPS"
+        ]
+      }
+    },
+    "wish_history": {
+      "biz_prefix": "hkrpg",
+      "screen_label": {
+        "en": "Warp History",
+        "es": "Historial de saltos"
+      }
+    },
+    "voice_packs": {
+      "languages": [
+        "en-us",
+        "ja-jp",
+        "ko-kr",
+        "zh-cn"
+      ],
+      "default": [
+        "en-us"
+      ]
+    }
+  },
+  "settings": {
+    "overrides": {},
+    "options": []
+  }
+}

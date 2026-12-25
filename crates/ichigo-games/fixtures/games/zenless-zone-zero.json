@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "id": "zenless-zone-zero",
+  "order": 30,
+  "name": {
+    "en": "Zenless Zone Zero",
+    "es": "Zenless Zone Zero"
+  },
+  "developer": "miHoYo",
+  "publisher": "HoYoverse",
+  "description": {
+    "en": "«Zenless Zone Zero» is a new 3D action game by HoYoverse set in the near future, where mysterious supernatural phenomena known as «Hollows» have ravaged the world.\n\nA double identity, two different lives\nIn the near future, mysterious supernatural phenomena known as «Hollows» emerge. Amid the catastrophe, New Eridu rises as a city unlike any other. This last oasis possesses the technology needed to ensure coexistence with the Hollows and is home to a host of chaotic, boisterous, dangerous, and highly dynamic factions. As a professional Proxy, you will play a vital role in connecting the city with the Hollows. New Eridu will bear witness to your story.",
+    "es": "«Zenless Zone Zero» es un nuevo juego de acción en 3D de HoYoverse que se desarrolla en un futuro próximo asolado por misteriosos fenómenos sobrenaturales conocidos como «Cavidades».\n\nDoble identidad, dos vidas distintas\nEn un futuro próximo, tienen lugar misteriosos fenómenos sobrenaturales llamados «Cavidades». En medio de la catástrofe surge Nueva Eridu, una ciudad única por definición. Este último oasis domina la tecnología necesaria para garantizar la coexistencia con las Cavidades y alberga un conjunto de facciones caóticas, estrepitosas, peligrosas y muy dinámicas. Como proxy profesional, desempeñarás un papel importante conectando la ciudad con las Cavidades. Nueva Eridu será testigo de tu historia."
+  },
+  "tags": [
+    "action",
+    "rpg",
+    "fantasy",
+    "gacha"
+  ],
+  "media": {
+    "logo": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/zenless-zone-zero/logo.avif",
+    "poster": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/zenless-zone-zero/poster.avif",
+    "store": {
+      "provider": "google-play",
+      "id": "com.HoYoverse.Nap"
+    }
+  },
+  "library": {
+    "folder_name": "Zenless Zone Zero"
+  },
+  "source": {
+    "vendor": "hoyoverse",
+    "biz": "nap_global",
+    "game_id": "U5hbdsT9W7",
+    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/nap_global.json"
+  },
+  "install": {
+    "executables": [
+      "ZenlessZoneZero.exe"
+    ],
+    "executable_subdirs": [],
+    "discovery_hints": [
+      "zenless"
+    ]
+  },
+  "launch": {
+    "compat_config": "noxalia",
+    "steam_game_id": "0"
+  },
+  "features": {
+    "wish_history": {
+      "biz_prefix": "nap",
+      "screen_label": {
+        "en": "Signal Search History",
+        "es": "Historial de búsquedas de señal"
+      }
+    },
+    "voice_packs": {
+      "languages": [
+        "en-us",
+        "ja-jp",
+        "ko-kr",
+        "zh-cn"
+      ],
+      "default": [
+        "en-us"
+      ]
+    }
+  },
+  "settings": {
+    "overrides": {},
+    "options": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "description": "Settings every game has, owned and labelled by the launcher. A game manifest never redefines them: it may only change a default (settings.overrides) or disable one (a constraint). `requires_feature` hides the setting for games that do not declare that feature.",
+  "settings": [
+    {"id": "runner", "kind": "text", "group": "compatibility", "default": null, "overridable": false},
+    {"id": "sync", "kind": "choice", "group": "compatibility", "values": ["ntsync", "fsync", "esync", "none"], "default": null, "default_rule": "ntsync when /dev/ntsync is usable, else fsync", "overridable": false},
+    {"id": "gamemode", "kind": "toggle", "group": "compatibility", "default": false, "overridable": true},
+    {"id": "wayland", "kind": "toggle", "group": "compatibility", "default": false, "overridable": true},
+    {"id": "dedicated_gpu", "kind": "toggle", "group": "graphics", "default": false, "overridable": true},
+    {"id": "dxvk_hud", "kind": "choice", "group": "graphics", "values": ["none", "fps", "fps,frametimes", "fps,frametimes,devinfo,gpuload", "full"], "default": "none", "overridable": true},
+    {"id": "fsr", "kind": "toggle", "group": "graphics", "default": true, "overridable": true},
+    {"id": "fsr_quality", "kind": "choice", "group": "graphics", "values": ["ultra", "quality", "balanced", "performance"], "default": "balanced", "overridable": true},
+    {"id": "gamescope", "kind": "group", "group": "graphics", "default": null, "overridable": false},
+    {"id": "launch_args", "kind": "text", "group": "advanced", "default": "", "overridable": true},
+    {"id": "wrapper", "kind": "text", "group": "advanced", "default": "", "overridable": false},
+    {"id": "environment", "kind": "map", "group": "advanced", "default": {}, "overridable": false},
+    {"id": "proton_log", "kind": "toggle", "group": "advanced", "default": false, "overridable": false},
+    {"id": "fps_unlocker", "kind": "toggle", "group": "graphics", "default": false, "overridable": false, "requires_feature": "fps_unlock"},
+    {"id": "fps", "kind": "number", "group": "graphics", "default": 120, "overridable": false, "requires_feature": "fps_unlock", "limits_from": "features.fps_unlock.custom"},
+    {"id": "fps_interval_ms", "kind": "number", "group": "graphics", "default": 2000, "overridable": false, "requires_feature": "fps_unlock", "requires_flag": "features.fps_unlock.uses_delays"},
+    {"id": "fps_init_delay_ms", "kind": "number", "group": "graphics", "default": 600, "overridable": false, "requires_feature": "fps_unlock", "requires_flag": "features.fps_unlock.uses_delays"},
+    {"id": "vsync", "kind": "toggle", "group": "graphics", "default": true, "overridable": false, "requires_feature": "fps_unlock", "requires_flag": "features.fps_unlock.vsync_toggle"}
+  ]
+}

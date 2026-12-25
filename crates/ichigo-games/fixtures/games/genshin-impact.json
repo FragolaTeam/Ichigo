@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "id": "genshin-impact",
+  "order": 10,
+  "name": {
+    "en": "Genshin Impact",
+    "es": "Genshin Impact"
+  },
+  "developer": "miHoYo",
+  "publisher": "HoYoverse",
+  "description": {
+    "en": "Welcome to Teyvat, a continent filled with countless wonders where countless creatures thrive in harmony.\n\nRuled by the Seven Archons, this world is a place where the seven elements converge...\n\nBeneath distant skies, a boy and a girl find themselves caught in the midst of turmoil.\nThey are twin siblings, and you will take control of one of them. A deity appears before you, separates you from your sibling, and plunges you into a deep slumber.\nWhen you awaken, the world is no longer the one you once knew...\n\nGenshin Impact is an open-world role-playing game in which you will discover the fantastic world of Teyvat.\n\nYou will be able to visit the continent's seven different nations and meet fellow travelers from all over the world to fight powerful enemies together, uncover hidden secrets, and search for your lost sibling.\n\nFreely explore the different regions of Teyvat and let your curiosity guide you to the continent's most mystical corners!",
+    "es": "Bienvenidos a Teyvat, un continente de mil maravillas donde incontables criaturas prosperan en armonía.\n\nRegido por siete Arcontes, este mundo es un lugar donde los siete elementos convergen...\n\nBajo cielos lejanos, un niño y una niña se encuentran en medio del tumulto.\nSon dos niños gemelos, y tú tomarás las riendas de la vida de uno de ellos. Una deidad aparece delante de ustedes, les separa y te hace caer en un profundo sueño.\nCuando despiertas, el mundo ya no es el mismo que conocías...\n\nGenshin Impact es un juego de rol de mundo abierto. En él, descubrirás el fantástico mundo de Teyvat.\n\nPodrás visitar las siete diferentes naciones del continente y conocer a otros viajeros de todo el mundo para luchar juntos contra poderosos enemigos; además de descubrir los secretos que esconde y buscar a tu familiar perdido.\n\n¡Explora libremente las diferentes regiones de Teyvat y deja que tu curiosidad te lleve a los rincones más místicos del continente!"
+  },
+  "tags": [
+    "action",
+    "rpg",
+    "open-world",
+    "adventure",
+    "multiplayer",
+    "fantasy",
+    "gacha"
+  ],
+  "media": {
+    "logo": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/genshin-impact/logo.avif",
+    "poster": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/genshin-impact/poster.avif",
+    "store": {
+      "provider": "google-play",
+      "id": "com.miHoYo.GenshinImpact"
+    }
+  },
+  "library": {
+    "folder_name": "Genshin Impact"
+  },
+  "source": {
+    "vendor": "hoyoverse",
+    "biz": "hk4e_global",
+    "game_id": "gopR6Cufr3",
+    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/hk4e_global.json"
+  },
+  "install": {
+    "executables": [
+      "GenshinImpact.exe",
+      "YuanShen.exe"
+    ],
+    "executable_subdirs": [],
+    "discovery_hints": [
+      "genshin"
+    ]
+  },
+  "launch": {
+    "compat_config": "noxalia",
+    "steam_game_id": "0"
+  },
+  "features": {
+    "fps_unlock": {
+      "unlocker_id": "hk4e_global",
+      "presets": [
+        75,
+        90,
+        100,
+        120,
+        144,
+        165,
+        240
+      ],
+      "custom": {
+        "min": 30,
+        "max": 480
+      },
+      "default": 120,
+      "uses_delays": true,
+      "vsync_toggle": true,
+      "game_dir": "executable_dir",
+      "registry": null
+    },
+    "wish_history": {
+      "biz_prefix": "hk4e",
+      "screen_label": {
+        "en": "Wish History",
+        "es": "Historial de deseos"
+      }
+    },
+    "voice_packs": {
+      "languages": [
+        "en-us",
+        "ja-jp",
+        "ko-kr",
+        "zh-cn"
+      ],
+      "default": [
+        "en-us"
+      ]
+    }
+  },
+  "settings": {
+    "overrides": {},
+    "options": []
+  }
+}

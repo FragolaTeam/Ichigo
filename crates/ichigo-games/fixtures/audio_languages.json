@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "languages": {
+    "en-us": {
+      "en": "English",
+      "es": "Inglés"
+    },
+    "ja-jp": {
+      "en": "Japanese",
+      "es": "Japonés"
+    },
+    "ko-kr": {
+      "en": "Korean",
+      "es": "Coreano"
+    },
+    "zh-cn": {
+      "en": "Chinese",
+      "es": "Chino"
+    }
+  }
+}

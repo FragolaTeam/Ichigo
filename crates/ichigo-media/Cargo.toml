@@ -1,0 +1,23 @@
+[package]
+name = "ichigo-media"
+description = "Game artwork for Ichigo: backgrounds, videos, screenshots and image decoding"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+ichigo-core.workspace = true
+ichigo-games.workspace = true
+ichigo-locale.workspace = true
+gdk-pixbuf.workspace = true
+gio.workspace = true
+glib.workspace = true
+gtk.workspace = true
+image.workspace = true
+libwebp-sys.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
