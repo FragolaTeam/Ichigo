@@ -15,6 +15,8 @@
 
 Ichigo is an independent Linux desktop application. It helps you install, manage and launch anime games. It runs them through Proton-based compatibility runners and gives each game its own settings.
 
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/fragolateam/ichigo?utm_source=readme&utm_medium=badge)
+
 Current release: **1.0.0**
 
 ## Quick start
@@ -110,7 +112,7 @@ flatpak install --user ./ichigo.flatpak
 flatpak run io.github.FragolaTeam.Ichigo
 ```
 
-To build the bundle yourself, see [Building the Flatpak bundle](build-aux/README.md#distributable-bundle-flatpak).
+Releases also carry `ichigo-linux-x86_64.tar.zst` for extra-data packaging, see [docs/PACKAGING.md](docs/PACKAGING.md). To build the bundle yourself, see [Building the Flatpak bundle](build-aux/README.md#distributable-bundle-flatpak).
 
 ### Flatpak sandbox
 

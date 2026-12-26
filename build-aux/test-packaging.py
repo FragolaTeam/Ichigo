@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Tests of the packaging scripts: installation tree, apply_extra, resolver, permissions.
+
+Needs bash, tar, zstd, jq and bsdtar; no network and no Flatpak. Run: build-aux/test-packaging.py
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+APP = "io.github.FragolaTeam.Ichigo"
+PACKAGE = REPO / "build-aux/flatpark" / APP
+ARCHIVE = "ichigo-linux-x86_64.tar.zst"
+METADATA = "ichigo-linux-x86_64.json"
+ELF_X86_64 = b"\x7fELF\x02\x01\x01" + bytes(11) + b"\x3e\x00" + bytes(44)
+
+# The only differences between the upstream release manifest and the FlatPark one.
+REMOVED = {"--device=all", "--filesystem=/media", "--filesystem=/run/media", "--filesystem=/mnt"}
+ADDED = {"--require-version=1.16.0", "--device=dri", "--device=input"}
+
+
+def run(*argv, env=None):
+    return subprocess.run(argv, capture_output=True, text=True, env={**os.environ, **(env or {})})
+
+
+class Scratch(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+
+class InstallTree(Scratch):
+    def app_root(self, binary=ELF_X86_64):
+        root = self.tmp / "app"
+        files = {
+            "bin/ichigo": binary,
+            "share/ichigo/ichigo.gresource": b"resource",
+            f"share/applications/{APP}.desktop": b"desktop",
+            f"share/metainfo/{APP}.metainfo.xml": b"metainfo",
+            f"share/icons/hicolor/512x512/apps/{APP}.png": b"png",
+            f"share/glib-2.0/schemas/{APP}.gschema.xml": b"schema",
+            f"share/dbus-1/services/{APP}.service": b"not shipped",
+            "lib/debug/ichigo.debug": b"not shipped",
+        }
+        for name, data in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(data)
+        return root
+
+    def pack(self, root, out):
+        return run(str(REPO / "build-aux/make-install-tree.sh"), str(root), str(self.tmp / out),
+                   env={"SOURCE_DATE_EPOCH": "1700000000"})
+
+    def test_reproducible_described_and_installable(self):
+        root = self.app_root()
+        first = self.pack(root, "one")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        os.utime(root / "bin/ichigo", (1, 1))
+        self.assertEqual(self.pack(root, "two").returncode, 0)
+        archive = self.tmp / "one" / ARCHIVE
+        data = archive.read_bytes()
+        self.assertEqual(data, (self.tmp / "two" / ARCHIVE).read_bytes())
+
+        info = json.loads((self.tmp / "one" / METADATA).read_text())
+        self.assertEqual(info["sha256"], hashlib.sha256(data).hexdigest())
+        self.assertEqual(info["size"], len(data))
+        check = subprocess.run(["sha256sum", "-c", ARCHIVE + ".sha256"], cwd=self.tmp / "one",
+                               capture_output=True)
+        self.assertEqual(check.returncode, 0)
+
+        extra = self.tmp / "extra"
+        extra.mkdir()
+        shutil.copy(archive, extra)
+        applied = run("sh", str(PACKAGE / "apply_extra.sh"), env={"EXTRA_ROOT": str(extra)})
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertEqual((extra / "ichigo/bin/ichigo").stat().st_mode & 0o777, 0o755)
+        self.assertEqual((extra / "ichigo/share/ichigo/ichigo.gresource").stat().st_mode & 0o777, 0o644)
+        self.assertFalse((extra / ARCHIVE).exists())
+        self.assertFalse((extra / "ichigo/share/dbus-1").exists())
+        self.assertFalse((extra / "ichigo/lib").exists())
+
+    def test_refuses_an_incomplete_or_foreign_tree(self):
+        root = self.app_root(binary=b"#!/bin/sh\n")
+        self.assertIn("not an x86_64 ELF", self.pack(root, "out").stderr)
+        (root / "bin/ichigo").unlink()
+        self.assertIn("missing in", self.pack(root, "out").stderr)
+
+
+class Resolver(Scratch):
+    SHA = "a" * 64
+
+    def resolve(self, release=None, info=None, fail=False):
+        """Run the resolver against a fake `curl` that serves `release` and `info`."""
+        metadata = {"schema": 1, "name": ARCHIVE, "version": "1.2.0", "arch": "x86_64",
+                    "runtime": "org.gnome.Platform", "runtimeVersion": "51",
+                    "sha256": self.SHA, "size": 10, **(info or {})}
+        answer = {
+            "tag_name": "v1.2.0", "draft": False, "prerelease": False,
+            "published_at": "2027-01-02T03:04:05Z", "html_url": "https://example.invalid/tag",
+            "assets": [
+                {"name": ARCHIVE, "size": 10, "digest": "sha256:" + self.SHA,
+                 "browser_download_url": "https://example.invalid/" + ARCHIVE},
+                {"name": METADATA, "browser_download_url": "https://example.invalid/" + METADATA},
+            ],
+            **(release or {}),
+        }
+        (self.tmp / "release").write_text(json.dumps(answer))
+        (self.tmp / "info").write_text(json.dumps(metadata))
+        curl = self.tmp / "curl"
+        curl.write_text(
+            "#!/bin/sh\n"
+            + ("exit 22\n" if fail else
+               'for last; do :; done\ncase "$last" in\n'
+               f'*api.github.com*) cat "{self.tmp}/release" ;;\n'
+               f'*{METADATA}) cat "{self.tmp}/info" ;;\n'
+               "*) echo unexpected download >&2; exit 1 ;;\nesac\n"))
+        curl.chmod(0o755)
+        return run(str(PACKAGE / "resolve-update.sh"),
+                   env={"PATH": f"{self.tmp}:{os.environ['PATH']}"})
+
+    def test_prints_the_flatpark_format(self):
+        result = self.resolve()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "version": "1.2.0", "releaseDate": "2027-01-02",
+            "releaseUrl": "https://example.invalid/tag",
+            "sources": [{"filename": ARCHIVE, "arch": "x86_64", "sha256": self.SHA, "size": 10,
+                         "url": "https://example.invalid/" + ARCHIVE}],
+        })
+
+    def test_fails_without_output(self):
+        cases = {
+            "network": dict(fail=True),
+            "no assets": dict(release={"assets": []}),
+            "prerelease": dict(release={"prerelease": True}),
+            "odd tag": dict(release={"tag_name": "nightly"}),
+            "too old": dict(release={"tag_name": "v0.9.0"}, info={"version": "0.9.0"}),
+            "other version": dict(info={"version": "1.1.0"}),
+            "other runtime": dict(info={"runtimeVersion": "52"}),
+            "bad sha": dict(info={"sha256": "xyz"}),
+            "digest": dict(info={"sha256": "b" * 64}),
+            "size": dict(info={"size": 11}),
+        }
+        for name, case in cases.items():
+            with self.subTest(name):
+                result = self.resolve(**case)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("resolve-update:", result.stderr)
+
+
+class Permissions(unittest.TestCase):
+    def test_flatpark_differs_from_upstream_only_as_documented(self):
+        release = json.loads((REPO / f"build-aux/flatpak/{APP}.release.json").read_text())
+        yml = (PACKAGE / f"{APP}.yml").read_text()
+        block = yml.split("finish-args:\n", 1)[1].split("add-extensions:", 1)[0]
+        flatpark = set(re.findall(r"^  - (\S+)$", block, re.M))
+        upstream = set(release["finish-args"])
+        self.assertEqual(upstream - flatpark, REMOVED)
+        self.assertEqual(flatpark - upstream, ADDED)
+        self.assertIn(f'runtime-version: "{release["runtime-version"]}"', yml)
+
+
+if __name__ == "__main__":
+    unittest.main()

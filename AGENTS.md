@@ -14,6 +14,7 @@ Ichigo: a Linux launcher for anime games (GTK 4 / libadwaita, Rust), distributed
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Before "fixing" something that looks wrong: where the reason lives |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Checks, releases, the installer submodule, ichigo-patcher, game manifests |
 | [docs/PERMISSIONS.md](docs/PERMISSIONS.md) | Game folders, Flatpak sandbox, portals |
+| [docs/PACKAGING.md](docs/PACKAGING.md) | **Before** touching permissions, release assets or `build-aux/flatpark/` |
 | [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Screenshot key, per-game folders, which game a screenshot belongs to |
 | `crates/<name>/README.md` | The modules and public API of one crate |
 

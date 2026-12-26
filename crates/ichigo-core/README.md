@@ -6,6 +6,7 @@ The shared foundation of Ichigo. It has no UI and no game logic.
 
 | Module | Purpose |
 | --- | --- |
+| `datadir` | Where the installed data is, relative to the running binary, so a tree can be moved (`resolve_pkgdatadir`) |
 | `screenshot` | Rules for screenshots, without GTK: the per-game folder and file names, the default folder, the stored key (`format_trigger`, `is_valid_trigger`), `store` (the only code that creates the folders), `latest_launched`, and the pure machines of the key button (`KeyCapture`, `step`) and of the registered shortcut (`ShortcutPhase`, `shortcut_step`) |
 | `settings` | Data directories (`data_dir`, `runners_dir`, `prefixes_dir`, ...), launcher preferences, and Flatpak detection |
 | `format` | Pure text formatting of sizes and durations (`size_label`, `clock_duration`), tested without a display |

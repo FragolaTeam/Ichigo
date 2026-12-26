@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "name": "ichigo-linux-x86_64.tar.zst",
+  "version": "1.0.0",
+  "arch": "x86_64",
+  "runtime": "org.gnome.Platform",
+  "runtimeVersion": "51",
+  "sha256": "78ea1d83ef0685ac512f60309fdb687b2fe031ea0fce0fbd07609a571cf92220",
+  "size": 4576341
+}

@@ -19,8 +19,13 @@ fn main() -> glib::ExitCode {
         .init();
     tracing::info!("Ichigo {} starting", config::VERSION);
 
-    let resources = gio::Resource::load(PKGDATADIR.to_owned() + "/ichigo.gresource")
-        .expect("Could not load resources");
+    // Relative to the binary first: the extra-data build runs from a tree other than the prefix.
+    let data_dir = ichigo_core::datadir::resolve_pkgdatadir(
+        std::env::current_exe().ok().as_deref(),
+        std::path::Path::new(PKGDATADIR),
+    );
+    let resources =
+        gio::Resource::load(data_dir.join("ichigo.gresource")).expect("Could not load resources");
     gio::resources_register(&resources);
 
     ichigo_locale::init(&ichigo_core::settings::load_preferences().language);

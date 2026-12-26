@@ -1,0 +1,106 @@
+# Release artifacts for a vX.Y.Z tag: ichigo.flatpak and the ichigo-linux-x86_64 installation
+# tree (docs/PACKAGING.md). Both come from one flatpak-builder build. Assets are attached to the
+# release of the tag, or to a new draft that a maintainer publishes. Published assets are never
+# replaced: installed packages pin them by checksum.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and attach (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  APP_ID: io.github.FragolaTeam.Ichigo
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          submodules: recursive
+      - name: The tag matches the project version
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a vX.Y.Z tag: $TAG" >&2; exit 1; }
+          python3 build-aux/check-version.py "${TAG#v}" Cargo.toml \
+            data/io.github.FragolaTeam.Ichigo.metainfo.xml.in
+          grep -q "version: '${TAG#v}'" meson.build
+      - name: Install Flatpak tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder zstd libarchive-tools
+          # Ubuntu 24.04 restricts the user namespaces flatpak-builder's sandbox needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Packaging tests
+        run: build-aux/test-packaging.py
+      - name: Build
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo \
+            --default-branch=stable build-dir "build-aux/flatpak/$APP_ID.release.json"
+      - name: Bundle and installation tree
+        run: |
+          mkdir dist
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            repo dist/ichigo.flatpak "$APP_ID" stable
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
+            build-aux/make-install-tree.sh build-dir/files dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: dist
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes
+          have=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          has() { grep -qxF "$1" <<<"$have"; }
+          upload=()
+          # A bundle a maintainer uploaded by hand stays.
+          has ichigo.flatpak || upload+=(dist/ichigo.flatpak)
+          tree=(ichigo-linux-x86_64.tar.zst ichigo-linux-x86_64.tar.zst.sha256 ichigo-linux-x86_64.json)
+          present=0
+          for file in "${tree[@]}"; do if has "$file"; then present=$((present + 1)); fi; done
+          if [ "$present" = 0 ]; then
+            upload+=("${tree[@]/#/dist/}")
+          elif [ "$present" != "${#tree[@]}" ]; then
+            echo "release $TAG has only some installation tree assets; delete them and re-run" >&2
+            exit 1
+          fi
+          if [ ${#upload[@]} -gt 0 ]; then gh release upload "$TAG" "${upload[@]}"; fi
+          {
+            echo "### $TAG"
+            echo '```json'
+            cat dist/ichigo-linux-x86_64.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

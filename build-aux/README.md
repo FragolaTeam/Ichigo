@@ -56,6 +56,10 @@ flatpak list --app --columns=application,branch,origin
 
 The branch must show `stable`. If an older `master` build is installed, uninstall it and delete the local `repo/` folder first. Otherwise, commits from both branches mix.
 
+## Installation tree and FlatPark
+
+Releases also ship `ichigo-linux-x86_64.tar.zst`, the same build as a relocatable tree. See [docs/PACKAGING.md](../docs/PACKAGING.md).
+
 ## Checks
 
 - `meson test -C builddir` runs these checks:

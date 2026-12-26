@@ -7,6 +7,7 @@
 #
 # Tiers (each is listed as RAN / SKIPPED with the reason in the summary):
 #   rules      python3 only        check-contracts.py, check-icons.py, check-version.py
+#   packaging  zstd, jq, bsdtar    build-aux/test-packaging.py
 #   format     rustfmt             cargo fmt --check
 #   core-tests cargo + glib dev    tests of the crates that do not need GTK
 #   full       cargo + GTK stack   build, test and clippy of the whole workspace (what CI runs)
@@ -29,6 +30,13 @@ version=$(sed -n "s/.*version: '\([0-9][^']*\)'.*/\1/p" meson.build | head -n1)
 run "contracts" python3 -I build-aux/check-contracts.py .
 run "icons" python3 build-aux/check-icons.py .
 run "version" python3 build-aux/check-version.py "$version" Cargo.toml data/io.github.FragolaTeam.Ichigo.metainfo.xml.in
+
+# --- packaging scripts ------------------------------------------------------------------------
+if command -v zstd >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && command -v bsdtar >/dev/null 2>&1; then
+    run "packaging" build-aux/test-packaging.py
+else
+    skip "packaging" "zstd, jq or bsdtar is not installed"
+fi
 
 # --- format (rustfmt needs src/config.rs to exist; Meson generates it) -------------------------
 made_config=0
