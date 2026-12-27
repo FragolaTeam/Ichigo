@@ -4,7 +4,9 @@
 
 **A Linux launcher for anime games, distributed as a Flatpak and built with Rust, GTK 4 and libadwaita.**
 
-[![Please do not theme this app](https://stopthemingmy.app/badge.svg)](https://stopthemingmy.app) 
+[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/io.github.FragolaTeam.Ichigo)
+
+[![Please do not theme this app](https://stopthemingmy.app/badge.svg)](https://stopthemingmy.app)
 
 ![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg) ![Rust](https://img.shields.io/badge/Rust-stable-orange?logo=rust) ![GTK](https://img.shields.io/badge/GTK-4-4a86cf?logo=gtk)
 
@@ -13,31 +15,34 @@
 > [!IMPORTANT]
 > **AI-assisted project.** AI tools helped develop features, write documentation and optimize code. Please review the source code, and report any problems through the issue tracker.
 
-Ichigo is an independent Linux desktop application. It helps you install, manage and launch anime games. It runs them through Proton-based compatibility runners and gives each game its own settings.
+Ichigo installs, updates and launches anime games on Linux through Proton-based runners, with separate settings for each game. It is an independent community project, not an official launcher.
 
 [![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/fragolateam/ichigo?utm_source=readme&utm_medium=badge)
 
-Current release: **1.0.0**
+## Installation
 
-## Quick start
+Ichigo is distributed through [FlatPark](https://flatpark.org/apps/io.github.FragolaTeam.Ichigo) and needs Flatpak 1.16 or newer.
 
-Ichigo is for Linux players who want one app to install and run supported anime games. To try it with the Flatpak bundle:
+```sh
+flatpak --user remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo
+flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak --user install flatpark io.github.FragolaTeam.Ichigo
+```
 
-1. Download `ichigo.flatpak` from the [release page](https://github.com/FragolaTeam/Ichigo/releases). To build it yourself, follow [Building the Flatpak bundle](build-aux/README.md#distributable-bundle-flatpak).
-2. Install it:
+Then open the store, pick a game and install it. You can change its runner in the game's settings.
 
-   ```sh
-   flatpak install --user ./ichigo.flatpak
-   ```
+<details>
+<summary><b>Alternative: standalone bundle</b></summary>
 
-3. Start it:
+Download `ichigo.flatpak` from the [releases page](https://github.com/FragolaTeam/Ichigo/releases) and install it:
 
-   ```sh
-   flatpak run io.github.FragolaTeam.Ichigo
-   ```
+```sh
+flatpak install --user ./ichigo.flatpak
+```
 
-4. Open the store, pick a game and install it.
-5. If a game needs a different compatibility runner, change it in the game's settings.
+Both packages share the same app ID and data. To switch, uninstall without `--delete-data` and install the other one.
+
+</details>
 
 ## Screenshots
 
@@ -66,197 +71,127 @@ Ichigo is for Linux players who want one app to install and run supported anime 
 
 ## Features
 
-- **Game library and store:** browse and manage supported games.
-- **Installation and maintenance:** install, update and repair game files.
-- **Compatibility runners:** manage supported Proton-based runners.
-- **Per-game settings:** configure runners, GameMode, DXVK HUD, FSR, native Wayland, Gamescope, MangoHud, environment variables (paste `A=1 B=2` or Steam-style `A=1;B=2 %command%` into the variable box and it becomes one row per variable) and launch options.
-- **Launch management:** configure window behavior and game execution.
-- **Wish history export:** in a game's General settings, copy the link of your Genshin Impact, Honkai: Star Rail or Zenless Zone Zero history so you can import it into a wish tracker. The game only creates the link after you open its history in game; Ichigo explains this when the link is not there yet.
-- **GNOME integration:** GTK 4, libadwaita, desktop entries and application metadata.
-- **Localization:** translations powered by Project Fluent, with English as the fallback.
+- **Library and store:** the catalog is loaded from [game-manifests](https://github.com/FragolaTeam/game-manifests) and cached for offline use.
+- **Install and maintain:** install, update, pre-download and repair games, with selectable voice packs where available.
+- **Per-game settings:** runner, GameMode, DXVK HUD, FSR, Gamescope, MangoHud, native Wayland, environment variables and launch options.
+- **Screenshots:** take them with a [shortcut key](docs/SCREENSHOTS.md); each game has its own folder.
+- **Wish history:** copy the history link for Genshin Impact, Honkai: Star Rail or Zenless Zone Zero from the game's General settings. Open the history in game first.
+- **Localization:** English and Spanish.
 
 ## Supported games
 
-The built-in catalog currently includes:
+[Genshin Impact](https://genshin.hoyoverse.com/) · [Honkai: Star Rail](https://hsr.hoyoverse.com/) · [Zenless Zone Zero](https://zenless.hoyoverse.com/) · [Honkai Impact 3rd](https://honkaiimpact3.hoyoverse.com/) · [Petit Planet](https://planet.hoyoverse.com/home) · [Wuthering Waves](https://wutheringwaves.kurogames.com/)
 
-| Game | Developer | Publisher |
-| --- | --- | --- |
-| [Genshin Impact](https://genshin.hoyoverse.com/) | miHoYo | HoYoverse |
-| [Honkai: Star Rail](https://hsr.hoyoverse.com/) | miHoYo | HoYoverse |
-| [Zenless Zone Zero](https://zenless.hoyoverse.com/) | miHoYo | HoYoverse |
-| [Honkai Impact 3rd](https://honkaiimpact3.hoyoverse.com/) | miHoYo | HoYoverse |
-| [Petit Planet](https://planet.hoyoverse.com/home) | miHoYo | HoYoverse |
-| [Wuthering Waves](https://wutheringwaves.kurogames.com/) | Kuro Games | Kuro Games |
-
-Whether a game works can depend on the game itself, the runner, your graphics stack and upstream changes. Ichigo is not a publisher-provided launcher.
+Compatibility depends on the game, the runner, your graphics stack and upstream changes.
 
 ## Compatibility runners
 
-A *runner* is a Proton-based tool that lets Windows games run on Linux. Ichigo currently offers these runner providers:
-
-| Provider in Ichigo | Upstream source |
+| Runner | Upstream |
 | --- | --- |
 | DWProton | [dawn-winery/dwproton](https://dawn.wine/dawn-winery/dwproton) |
 | CachyOS Proton | [CachyOS/proton-cachyos](https://github.com/CachyOS/proton-cachyos) |
 | Proton Wineland | [nanomatters/proton-cachyos](https://github.com/nanomatters/proton-cachyos) |
 | GE-Proton | [GloriousEggroll/proton-ge-custom](https://github.com/GloriousEggroll/proton-ge-custom) |
 
-Runners are third-party projects with their own licenses and terms. For release notes, compatibility information and support, see each upstream repository.
+Runners are third-party projects with their own licenses and support.
 
-## Installation
+## Sandbox and permissions
 
-The current Flatpak release is distributed as `ichigo.flatpak`. Download it from the [release page](https://github.com/FragolaTeam/Ichigo/releases), then install and start it like this:
+Games run **only inside the Flatpak sandbox**, so host programs are not available to them. See [permissions](docs/PERMISSIONS.md) for the full list.
 
-```sh
-flatpak install --user ./ichigo.flatpak
-flatpak run io.github.FragolaTeam.Ichigo
-```
+- **Game folders:** choose them with the folder button, or share one permanently:
 
-Releases also carry `ichigo-linux-x86_64.tar.zst` for extra-data packaging, see [docs/PACKAGING.md](docs/PACKAGING.md). To build the bundle yourself, see [Building the Flatpak bundle](build-aux/README.md#distributable-bundle-flatpak).
+  ```sh
+  flatpak override --user --filesystem=<folder> io.github.FragolaTeam.Ichigo
+  ```
 
-### Flatpak sandbox
+- **Controllers:** the FlatPark package does not grant `--device=all`, so features that need `hidraw` or `uinput` (such as virtual controllers or some gyroscopes) are unavailable. To allow them:
 
-The Flatpak build runs games **only inside its own sandbox**; nothing is started on the host system.
+  ```sh
+  flatpak override --user --device=all io.github.FragolaTeam.Ichigo
+  ```
 
-gamescope comes from the Flatpak extension, which has to be installed: `flatpak install flathub org.freedesktop.Platform.VulkanLayer.gamescope`. Binaries of the host cannot run inside the sandbox (different glibc, Mesa and Xwayland).
+- **Gamescope and MangoHud:** install the Flatpak extensions.
 
-MangoHud follows the same rule. It is not a switch: you ask for it by writing `mangohud` in the game's **Command prefix** (for example `mangohud`, `mangohud --dlsym` or `/usr/bin/mangohud`). Its extension is installed with `flatpak install flathub org.freedesktop.Platform.VulkanLayer.MangoHud`.
+  ```sh
+  flatpak --user install flathub org.freedesktop.Platform.VulkanLayer.gamescope
+  flatpak --user install flathub org.freedesktop.Platform.VulkanLayer.MangoHud
+  ```
 
-Ichigo never runs the `mangohud` script (its `LD_PRELOAD` crashes the Steam Linux Runtime at startup). It removes the word from the prefix and enables MangoHud as a Vulkan layer with `MANGOHUD=1`, which is what DXVK and VKD3D games use and what AAGL does. Configure it as usual, for example with `MANGOHUD_CONFIG` in the game's environment variables or in the prefix (`MANGOHUD_CONFIG=fps_only mangohud`). Inside Flatpak the launcher can read `~/.config/MangoHud` (read-only).
+## Advanced launch options
 
-### Wayland (instead of XWayland)
+**MangoHud:** add `mangohud` to the game's **Command prefix**. Ichigo enables it as a Vulkan layer (`MANGOHUD=1`); configure it with `MANGOHUD_CONFIG` or `~/.config/MangoHud`.
 
-**Graphics → Use Wayland instead of XWayland** runs Proton with its native Wayland driver by setting `PROTON_ENABLE_WAYLAND=1`, the same idea as AAGL's option. It is experimental and off by default. It needs the sandbox's copy of the Wayland socket, which comes with the `--socket=wayland` permission: `flatpak override --user --socket=wayland io.github.FragolaTeam.Ichigo` (or "Wayland windowing system" in Flatseal).
+**Native Wayland:** enable **Graphics → Use Wayland instead of XWayland** (experimental). Proton Wineland already uses it. With Gamescope, also add `--expose-wayland` to its arguments. A `PROTON_ENABLE_WAYLAND` variable overrides the switch.
 
-When the socket is missing the switch is disabled and the row says what to do; if a launch happens anyway the game starts with XWayland and the log says so. Other cases:
+<details>
+<summary><b>Command prefix and launch arguments</b></summary>
 
-- **Proton Wineland** already uses Wayland by default, so the switch is locked on and shows a note: there is nothing to enable. Your stored choice is kept for other runners.
-- **gamescope** gives its game a display of its own, so the option only applies when `--expose-wayland` is among gamescope's extra arguments; otherwise XWayland is used.
-- A `PROTON_ENABLE_WAYLAND` set in the game's environment variables or in the command prefix always wins over the switch.
+Fields are split into words (quotes and `\` work), but no shell is involved: `$HOME`, `~`, `|`, `&&` and `;` are not expanded.
 
-### Command prefix and launch arguments
-
-Both fields are split into words like a shell would (quotes group words, `\` escapes), but **no shell is involved**: nothing is expanded, so `$HOME`, `~`, `&&`, `|` or `;` are plain text.
-
-**Command prefix** is what goes in front of the whole launch (in front of gamemode, gamescope and Proton):
-
-| Typed | What happens |
+| Command prefix | Effect |
 | --- | --- |
-| `taskset -c 0-7` | Runs the whole launch on CPUs 0-7. |
-| `nice -n 5` | Starts the game with lower CPU priority. |
-| `mangohud` | Removed; MangoHud overlay through `MANGOHUD=1`. |
-| `MANGOHUD_CONFIG=fps_only,no_display mangohud` | Leading `NAME=value` words are set as environment variables of the game; same overlay, configured. |
-| `mangohud taskset -c 0-7` | The MangoHud word can sit anywhere; the rest keeps working. |
-| `gamemoderun` | Removed; the launcher's own GameMode support is used (same as the GameMode switch). |
-| `DXVK_ASYNC=1` | Only environment: there is no program to run in front. |
-| `systemd-run --user --scope -p MemoryMax=12G` | Runs the launch in a scope with a memory limit. |
-| `mangohud %command% -windowed` | `%command%` is where the game goes, as in Steam. Words after it are extra arguments for the game. |
+| `taskset -c 0-7` | Run on CPUs 0-7 |
+| `nice -n 5` | Lower CPU priority |
+| `DXVK_ASYNC=1` | Set an environment variable |
+| `mangohud %command% -windowed` | `%command%` marks the game; later words are its arguments |
 
-If the first program of the prefix cannot be found where the game runs (a typo, a missing package), the game is not started and the message names the program.
+`gamemoderun` is replaced by the built-in GameMode support. Avoid other `LD_PRELOAD` wrappers in the prefix, such as `libstrangle` or `obs-gamecapture`.
 
-**Launch arguments** are appended after the game executable, after the launcher's own arguments for that game, so they can override them:
-
-| Typed | What happens |
+| Launch arguments | Effect |
 | --- | --- |
-| `-screen-fullscreen 0 -popupwindow` | Borderless window (Hoyoverse games). |
-| `-window-mode exclusive` | Exclusive fullscreen (Hoyoverse games). |
-| `-screen-width 1280 -screen-height 720 -screen-fullscreen 0` | Windowed at 1280x720. |
-| `-dx11` / `-dx12` | Graphics API (Wuthering Waves; it already has its own selector). |
+| `-screen-fullscreen 0 -popupwindow` | Borderless window (HoYoverse games) |
+| `-window-mode exclusive` | Exclusive fullscreen (HoYoverse games) |
+| `-screen-width 1280 -screen-height 720 -screen-fullscreen 0` | 1280x720 window |
 
-Things that are not safe in the prefix: any other script that works through `LD_PRELOAD` (`libstrangle`, `obs-gamecapture`, ...). Put those in the game's environment variables only if you know the runner copes with them; MangoHud and GameMode already have their safe path above.
-
-For permissions and build configuration, see the Flatpak manifests: [`io.github.FragolaTeam.Ichigo.json`](io.github.FragolaTeam.Ichigo.json) (development) and [`build-aux/flatpak/io.github.FragolaTeam.Ichigo.release.json`](build-aux/flatpak/io.github.FragolaTeam.Ichigo.release.json) (release).
+</details>
 
 ## Building from source
 
-### Requirements
-
-- Rust (stable) and Cargo
-- Meson 1.0 or newer, and Ninja
-- Python 3
-- GTK 4 and libadwaita development libraries
-- A C toolchain and native dependencies, including OpenSSL and xz
-- WebKitGTK 6, libwebp and dav1d development libraries (these are what the project's CI installs; see [`.github/workflows/ci.yml`](.github/workflows/ci.yml))
-
-### Build
-
-`crates/ichigo-installer` is a git submodule, so clone with submodules:
+A native Meson build requires stable Rust, Meson 1.0+, Ninja, Python 3, a C toolchain and the development files for GTK 4, libadwaita, WebKitGTK 6, libwebp, dav1d, OpenSSL and xz.
 
 ```sh
 git clone --recurse-submodules https://github.com/FragolaTeam/Ichigo.git
 cd Ichigo
 ```
 
-If you already cloned without `--recurse-submodules`, run `git submodule update --init`.
-
-Meson drives the desktop application build. It calls Cargo and compiles the GResource bundle (the file that packs the app's images into the binary):
+### Build
 
 ```sh
 meson setup build
 meson compile -C build
 ```
 
-For code checks, tests, release steps and dependency notes, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). For the project structure, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+To build the Flatpak, see the [packaging notes](build-aux/README.md).
 
-## Data and configuration
+## Data and troubleshooting
 
-Ichigo stores your data in `~/.var/app/io.github.FragolaTeam.Ichigo/data/Ichigo/`.
-
-Inside that folder you will find `runners/`, `prefixes/`, `extras/`, `logs/` and `preferences.ini`.
+Data is stored in `~/.var/app/io.github.FragolaTeam.Ichigo/data/Ichigo/` (runners, prefixes, logs and settings).
 
 > [!WARNING]
-> Back up your data before you change or delete files by hand. Removing a game from the library may delete its managed directory.
+> Back up your data before editing it by hand. Removing a game from the library may delete its managed directory.
 
-## Localization
+- **Game does not launch:** try another runner and check `logs/<game-id>.log`.
+- **Runner download fails:** check your connection and the upstream release page.
+- **Installation problems:** use repair and check free disk space.
+- **Graphics problems:** check Vulkan support, GPU drivers and the runner.
 
-Translations use [Project Fluent](https://projectfluent.org/). The files live in `crates/ichigo-locale/i18n/<language-code>/ichigo.ftl`. Use the English file as your reference, and keep message IDs, variables and selectors unchanged.
+To report a bug, open an [issue](https://github.com/FragolaTeam/Ichigo/issues) with the game log, after removing sensitive information.
 
-For the full guide, see the [`ichigo-locale` README](crates/ichigo-locale/README.md).
+## Documentation and contributing
 
-## Troubleshooting
+[Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Packaging](docs/PACKAGING.md) · [Permissions](docs/PERMISSIONS.md) · [Translations](crates/ichigo-locale/README.md)
 
-- **A game fails to launch:** try another runner, and read `logs/<game-id>.log` in the data directory.
-- **A runner download fails:** check your network connection and the upstream release page.
-- **Installation problems:** use the repair option and check that you have enough disk space.
-- **Graphics problems:** check Vulkan support, your GPU drivers and runner compatibility.
-
-To report a bug, open an [issue](https://github.com/FragolaTeam/Ichigo/issues) and attach the relevant game log. Remove any sensitive information first.
-
-## Frequently asked questions
-
-**Is Ichigo official?**
-No. It is an independent community project and is not affiliated with any game publisher.
-
-**Was AI used?**
-Yes. AI assisted with feature development, documentation and code optimization. See the note at the top of this page.
-
-**Where are games and settings stored?**
-See [Data and configuration](#data-and-configuration).
-
-**How do I add or fix a translation?**
-See [Localization](#localization).
-
-## Contributing
-
-Issues and pull requests are welcome.
-
-- Follow the existing Rust style.
-- Run `cargo fmt --check` and the relevant tests. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full list of checks.
-- Keep Fluent message IDs and variables unchanged.
-- Do not commit game data, downloaded runners, credentials or build artifacts.
-- For larger changes, open an issue first to discuss them.
+Issues and pull requests are welcome; open an issue first for larger changes. Run `build-aux/check.sh` before submitting, and do not commit game data, runners, credentials or build artifacts.
 
 ## Related projects
 
-- [Twintail Launcher](https://github.com/TwintailTeam/TwintailLauncher): multi-platform launcher for anime games.
-- [Anime Games Launcher](https://github.com/an-anime-team/anime-games-launcher): community launcher for anime games on Linux.
-- [UMU](https://github.com/Open-Wine-Components/umu-launcher): unified launcher/runtime integration for running Windows games on Linux.
-- [Proton](https://github.com/ValveSoftware/Proton): Valve's compatibility tool for Windows games.
+[Twintail Launcher](https://github.com/TwintailTeam/TwintailLauncher) · [Anime Games Launcher](https://github.com/an-anime-team/anime-games-launcher) · [UMU](https://github.com/Open-Wine-Components/umu-launcher) · [Proton](https://github.com/ValveSoftware/Proton)
 
 ## License and disclaimer
 
 Ichigo is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).
 
-`ichigo-installer` is a separate repository, linked here as a git submodule (`crates/ichigo-installer`). It is original code. Its design and its knowledge of the server protocol come from `fischl-rs` (GPL-3.0; see the `LICENSE` of that repository).
+[`ichigo-installer`](https://github.com/FragolaTeam/ichigo-installer) is a separate repository, included as a git submodule. It is original code; its design and knowledge of the server protocol come from `fischl-rs` (GPL-3.0).
 
-This is an independent community project. It is not affiliated with or endorsed by HoYoverse, Kuro Games, Valve or the game developers. All trademarks and game assets belong to their respective owners. You are responsible for following the applicable terms of service and laws.
+This project is not affiliated with or endorsed by HoYoverse, Kuro Games, Valve or the game developers. All trademarks and game assets belong to their respective owners. You are responsible for following the applicable terms of service and laws.
