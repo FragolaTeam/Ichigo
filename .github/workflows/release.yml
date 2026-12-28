@@ -59,7 +59,7 @@ jobs:
             repo dist/ichigo.flatpak "$APP_ID" stable
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
             build-aux/make-install-tree.sh build-dir/files dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-assets
           path: dist/
