@@ -15,11 +15,10 @@
   </developer>
   <url type="homepage">https://github.com/FragolaTeam/Ichigo</url>
   <url type="vcs-browser">https://github.com/FragolaTeam/Ichigo</url>
-  <url type="bugtracker">https://github.com/FragolaTeam/Ichigo/issues</url>
+  <url type="bugtracker">https://github.com/flatpark/flatpark/issues/new?template=1-bug.yml&amp;title=%5BBug%5D+io.github.FragolaTeam.Ichigo%3A+&amp;app=io.github.FragolaTeam.Ichigo</url>
   <url type="faq">https://github.com/FragolaTeam/Ichigo#frequently-asked-questions</url>
   <url type="help">https://github.com/FragolaTeam/Ichigo#installation</url>
   <url type="translate">https://github.com/FragolaTeam/Ichigo/tree/main/crates/ichigo-locale/i18n</url>
-  <url type="contact">https://github.com/FragolaTeam/Ichigo/issues</url>
   <url type="contribute">https://github.com/FragolaTeam/Ichigo/pulls</url>
   <keywords>
     <keyword>anime</keyword>
@@ -83,7 +82,7 @@
     <color type="primary" scheme_preference="dark">#c58bea</color>
   </branding>
   <releases>
-    <release version="1.0.0" date="2026-12-01" type="stable">
+    <release version="1.0.0" date="2026-12-26" type="stable">
       <url type="details">https://github.com/FragolaTeam/Ichigo/releases/tag/v1.0.0</url>
       <description>
         <p>Initial release of the launcher</p>

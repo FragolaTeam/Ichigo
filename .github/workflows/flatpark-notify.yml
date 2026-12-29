@@ -1,0 +1,25 @@
+# Tells FlatPark when a maintainer publishes a release that already has its assets (the usual
+# draft flow). A release published before release.yml attached them is skipped here and
+# announced by release.yml instead, so each release is announced once. No token is needed.
+name: Notify FlatPark
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  flatpark:
+    if: >-
+      !github.event.release.prerelease &&
+      contains(github.event.release.assets.*.name, 'ichigo-linux-x86_64.tar.zst') &&
+      contains(github.event.release.assets.*.name, 'ichigo-linux-x86_64.json')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # FlatPark also polls daily: its hiccups must not fail a release.
+    continue-on-error: true
+    steps:
+      - uses: flatpark/publish-action@b67fca1b80b095541bc011967e0a35292bed14d8 # v1.0.2
+        with:
+          app-id: io.github.FragolaTeam.Ichigo

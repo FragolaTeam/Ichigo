@@ -105,7 +105,7 @@ Games run **only inside the Flatpak sandbox**, so host programs are not availabl
   flatpak override --user --filesystem=<folder> io.github.FragolaTeam.Ichigo
   ```
 
-- **Controllers:** the FlatPark package does not grant `--device=all`, so features that need `hidraw` or `uinput` (such as virtual controllers or some gyroscopes) are unavailable. To allow them:
+- **Controllers:** Ichigo does not ask for `--device=all`, so features that need `hidraw` or `uinput` (such as virtual controllers or some gyroscopes) are unavailable. To allow them:
 
   ```sh
   flatpak override --user --device=all io.github.FragolaTeam.Ichigo
@@ -114,8 +114,8 @@ Games run **only inside the Flatpak sandbox**, so host programs are not availabl
 - **Gamescope and MangoHud:** install the Flatpak extensions.
 
   ```sh
-  flatpak --user install flathub org.freedesktop.Platform.VulkanLayer.gamescope
-  flatpak --user install flathub org.freedesktop.Platform.VulkanLayer.MangoHud
+  flatpak --user install flathub org.freedesktop.Platform.VulkanLayer.gamescope//26.08
+  flatpak --user install flathub org.freedesktop.Platform.VulkanLayer.MangoHud//26.08
   ```
 
 ## Advanced launch options

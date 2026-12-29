@@ -77,45 +77,44 @@ It never downloads the application. It exits with an error, printing nothing on 
 release has a tag other than `vX.Y.Z`, is older than 1.0.0, lacks
 an asset, was built for a runtime other than the one in the package manifest, or does not match
 what GitHub reports. A runtime upgrade therefore needs the new `runtime-version` in both the
-release manifest and FlatPark's manifest before FlatPark takes the release.
+release manifest and FlatPark's manifest before FlatPark takes the release (see below).
 
-## Submitting to FlatPark
+## One configuration for every build
 
-The manifest has a placeholder pin (`size: 0`), so FlatPark's audit rejects it until step 2.
+`build-aux/flatpark/io.github.FragolaTeam.Ichigo/` mirrors the recipe merged in FlatPark and is the
+**source of truth** for how Ichigo runs: runtime, SDK, command, `finish-args` and `add-extensions`.
+The release manifest and the GNOME Builder manifest copy those keys. Do not edit them there.
 
-1. Publish a release that carries the tree (1.0.0 or later) and check that the four assets are there.
-2. In a fork of `flatpark/flatpark`:
-
-   ```sh
-   build-aux/flatpark/export.sh ../flatpark
-   cd ../flatpark
-   id=io.github.FragolaTeam.Ichigo
-   (cd registry/$id && ./resolve-update.sh) \
-     | node scripts/update/update-pins.mjs registry/$id/$id.yml registry/$id/$id.metainfo.xml
-   node scripts/audit-descriptor.mjs registry/$id/flatpark.yml
-   ./scripts/check-apply-extra.sh $id
-   ```
-
-3. Remove the placeholder comment from the manifest and describe the release in the metainfo.
-4. Add your row to `docs/reference/upstream-approvals.md`, linking the PR, and test the installed
-   package (below) before opening it.
-
-FlatPark maintains the pin from then on, so `export.sh` refuses to overwrite an existing folder.
-
-## Differences from the bundle
-
-| | `ichigo.flatpak` | FlatPark |
+| Command | Checks | Runs in |
 | --- | --- | --- |
-| Devices | `--device=all` | `--device=dri`, `--device=input` |
-| `/media`, `/run/media`, `/mnt` | shared | not shared; per-user override |
-| Minimum Flatpak | unchanged | 1.16 |
+| `build-aux/flatpark/parity.py check` | manifests and `data/` match the mirror | `check.sh`, CI |
+| `build-aux/flatpark/parity.py remote <flatpark-checkout>` | the mirror matches what FlatPark publishes | release, weekly |
 
-See [PERMISSIONS.md](PERMISSIONS.md#flatpak-permissions) for what this costs. FlatPark's own guide
-suggests keeping `--device=all` for old Flatpak versions; this package chooses the narrower grant,
-and a reviewer may ask about it.
+To change a permission or anything else in the sandbox:
 
-Both use the same app id, so settings, runners and prefixes in `~/.var/app/` are shared. Moving
-from one to the other means uninstalling without `--delete-data` and installing again.
+1. Edit the mirror, run `build-aux/flatpark/parity.py sync`, and update [PERMISSIONS.md](PERMISSIONS.md).
+2. Open the same change in `flatpark/flatpark`, leaving its `extra-data` pin as it is.
+3. Release after FlatPark merges it. Until then the release workflow refuses to build.
+
+If FlatPark changes its copy first, copy the change into the mirror and run `sync`.
+
+A runtime upgrade is the exception: FlatPark can only take it once a release built for the new
+runtime exists. Run the release workflow by hand with `allow_flatpark_drift`, then open the
+FlatPark change.
+
+What may differ: the pin and the `<releases>` FlatPark maintains, how each package installs files
+(`modules`, build options, cleanup), and the metainfo description, bug tracker and contact links.
+`export.sh` was for the first submission and refuses to overwrite the published folder.
+
+The user's own `flatpak override` grants are not part of the package configuration. FlatPark's
+`flatpark.yml` lists two optional ones (`/run/media`, `--device=all`); they are never defaults.
+
+## Announcing a release to FlatPark
+
+[`flatpark/publish-action`](https://github.com/flatpark/publish-action) asks FlatPark to resolve
+the new release at once. It needs no token or secret. `flatpark-notify.yml` runs it when a
+maintainer publishes a release that has its assets; `release.yml` runs it when the release was
+already public before the assets were attached. If both miss, FlatPark's daily poll still takes it.
 
 ## Verify before publishing
 
@@ -123,7 +122,9 @@ None of this is verified by the automated tests; try it on an installed package:
 
 - The window opens, and a game installs and starts with each runner.
 - GPU: AMD or Intel, and NVIDIA with its GL extension.
-- Controllers over USB and Bluetooth, with the default grants and with `--device=all`.
+- Controllers over USB and Bluetooth, with the default grants and with a `--device=all` override.
+
+The full checklist is [FLATPAK_TESTING.md](../FLATPAK_TESTING.md).
 - gamescope, MangoHud, GameMode, native Wayland, NTSYNC.
 - A library on an external drive, through the folder button and through an override.
 - Screenshot key and screenshot folder.

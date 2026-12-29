@@ -12,6 +12,10 @@ on:
       tag:
         description: "Existing tag to build and attach (vX.Y.Z)"
         required: true
+      allow_flatpark_drift:
+        description: "Release even if FlatPark publishes another configuration (runtime upgrades)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,13 +45,25 @@ jobs:
           grep -q "version: '${TAG#v}'" meson.build
       - name: Install Flatpak tools
         run: |
+          # --device=input needs Flatpak 1.16; Ubuntu 24.04 ships 1.14.
+          sudo add-apt-repository -y ppa:flatpak/stable
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder zstd libarchive-tools
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder zstd libarchive-tools \
+            python3-yaml
+          dpkg --compare-versions "$(flatpak --version | awk '{print $2}')" ge 1.16.0
           # Ubuntu 24.04 restricts the user namespaces flatpak-builder's sandbox needs.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - name: Packaging tests
         run: build-aux/test-packaging.py
+      # The bundle must be configured like the package users get from FlatPark.
+      - name: Same configuration as FlatPark
+        if: ${{ !inputs.allow_flatpark_drift }}
+        run: |
+          # Tags up to v1.0.0 predate the check.
+          [ -f build-aux/flatpark/parity.py ] || { echo "::notice::$TAG has no parity check"; exit 0; }
+          git clone --depth 1 https://github.com/flatpark/flatpark "$RUNNER_TEMP/flatpark"
+          python3 -I build-aux/flatpark/parity.py remote "$RUNNER_TEMP/flatpark"
       - name: Build
         run: |
           flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo \
@@ -71,6 +87,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+    outputs:
+      published: ${{ steps.state.outputs.published }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -104,3 +122,29 @@ jobs:
             cat dist/ichigo-linux-x86_64.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # A draft is announced by flatpark-notify.yml when a maintainer publishes it.
+      - name: Is the release already public?
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          published=$(gh release view "$TAG" --json isDraft,isPrerelease \
+            --jq '(.isDraft or .isPrerelease) | not')
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
+  # Only for a release that was public before its assets were attached. Events made with
+  # GITHUB_TOKEN start no workflows, so flatpark-notify.yml cannot see this case.
+  flatpark:
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # FlatPark also polls daily: its hiccups must not fail a release.
+    continue-on-error: true
+    permissions: {}
+    steps:
+      - uses: flatpark/publish-action@b67fca1b80b095541bc011967e0a35292bed14d8 # v1.0.2
+        with:
+          app-id: io.github.FragolaTeam.Ichigo
+          tag: ${{ inputs.tag || github.ref_name }}

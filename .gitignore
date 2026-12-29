@@ -4,6 +4,7 @@
 *.swp
 /target/
 /build/
+/dist/
 /repo/
 *.flatpak
 /build-aux/flatpak/.flatpak-builder/

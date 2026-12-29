@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Tests of the packaging scripts: installation tree, apply_extra, resolver, permissions.
+"""Tests of the packaging scripts: installation tree, apply_extra, resolver, parity.
 
-Needs bash, tar, zstd, jq and bsdtar; no network and no Flatpak. Run: build-aux/test-packaging.py
+Needs bash, tar, zstd, jq, bsdtar and PyYAML; no network and no Flatpak. Run: build-aux/test-packaging.py
 """
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import tempfile
@@ -20,9 +19,6 @@ ARCHIVE = "ichigo-linux-x86_64.tar.zst"
 METADATA = "ichigo-linux-x86_64.json"
 ELF_X86_64 = b"\x7fELF\x02\x01\x01" + bytes(11) + b"\x3e\x00" + bytes(44)
 
-# The only differences between the upstream release manifest and the FlatPark one.
-REMOVED = {"--device=all", "--filesystem=/media", "--filesystem=/run/media", "--filesystem=/mnt"}
-ADDED = {"--require-version=1.16.0", "--device=dri", "--device=input"}
 
 
 def run(*argv, env=None):
@@ -155,16 +151,10 @@ class Resolver(Scratch):
                 self.assertIn("resolve-update:", result.stderr)
 
 
-class Permissions(unittest.TestCase):
-    def test_flatpark_differs_from_upstream_only_as_documented(self):
-        release = json.loads((REPO / f"build-aux/flatpak/{APP}.release.json").read_text())
-        yml = (PACKAGE / f"{APP}.yml").read_text()
-        block = yml.split("finish-args:\n", 1)[1].split("add-extensions:", 1)[0]
-        flatpark = set(re.findall(r"^  - (\S+)$", block, re.M))
-        upstream = set(release["finish-args"])
-        self.assertEqual(upstream - flatpark, REMOVED)
-        self.assertEqual(flatpark - upstream, ADDED)
-        self.assertIn(f'runtime-version: "{release["runtime-version"]}"', yml)
+class Parity(unittest.TestCase):
+    def test_every_build_matches_the_flatpark_recipe(self):
+        result = run("python3", "-I", str(REPO / "build-aux/flatpark/parity.py"), "check")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

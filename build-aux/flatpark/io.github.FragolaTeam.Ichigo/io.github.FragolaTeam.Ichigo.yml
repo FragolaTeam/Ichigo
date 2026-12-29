@@ -30,7 +30,10 @@ finish-args:
   - --talk-name=com.feralinteractive.GameMode
   # Controller enumeration.
   - --filesystem=/run/udev:ro
-  # Screenshots are saved here without a file dialog.
+  # F12 screenshots are captured without a dialog and filed under Pictures/Ichigo
+  # (upstream default); the desktop's capture is moved there from Pictures, so the
+  # whole folder is needed, the same grant as io.github.jswysnemc.MarkShot. NOT a
+  # home grant: settings, runners and prefixes stay under ~/.var/app.
   - --filesystem=xdg-pictures
   # The user's MangoHud configuration.
   - --filesystem=xdg-config/MangoHud:ro
@@ -43,7 +46,8 @@ finish-args:
 add-extensions:
   org.freedesktop.Platform.VulkanLayer:
     directory: lib/extensions/vulkan
-    versions: "25.08;26.08"
+    # Match the Freedesktop base runtime branch; extensions remain optional.
+    version: "26.08"
     subdirectories: true
     no-autodownload: true
     autodelete: false

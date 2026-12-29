@@ -64,30 +64,31 @@ the portal path is kept as it is and the folder is shown as shared through the f
 
 ## Flatpak permissions
 
-"Bundle" is `ichigo.flatpak`. "FlatPark" is the extra-data package
-([PACKAGING.md](PACKAGING.md)). The reasons come from the code and from Flatpak's documented
-behaviour; no grant has been verified by removing it and playing.
+`ichigo.flatpak`, the FlatPark package and the GNOME Builder build have the same permissions
+([PACKAGING.md](PACKAGING.md#one-configuration-for-every-build)). All need Flatpak 1.16 or newer.
+The reasons come from the code and from Flatpak's documented behaviour; no grant has been verified
+by removing it and playing.
 
-| Permission | Bundle | FlatPark | Why |
-| --- | --- | --- | --- |
-| `--share=network` | yes | yes | Game and runner downloads, game portal |
-| `--share=ipc` | yes | yes | X11 shared memory |
-| `--socket=x11` | yes | yes | Games run through XWayland; `fallback-x11` would remove it on Wayland |
-| `--socket=wayland` | yes | yes | The launcher, and Proton's optional Wayland driver |
-| `--socket=pulseaudio` | yes | yes | Game audio |
-| `--device=all` | yes | **no** | Everything below, plus raw HID, uinput, USB, cameras |
-| `--device=dri` | in `all` | yes | OpenGL and Vulkan, including the NVIDIA nodes |
-| `--device=input` | in `all` | yes | Controllers through `/dev/input` |
-| `--allow=devel` | yes | yes | `ptrace`, used by Wine |
-| `--allow=multiarch` | yes | yes | 32-bit programs inside Wine |
-| `--allow=per-app-dev-shm` | yes | yes | Shared `/dev/shm` between the app's instances |
-| `--talk-name=com.feralinteractive.GameMode` | yes | yes | GameMode |
-| `--filesystem=/run/udev:ro` | yes | yes | Controller enumeration |
-| `--filesystem=xdg-pictures` | yes | yes | Screenshots are saved without a dialog |
-| `--filesystem=xdg-config/MangoHud:ro` | yes | yes | The user's MangoHud configuration |
-| `--filesystem=/media`, `/run/media`, `/mnt` | yes | **no** | Libraries on other drives |
+| Permission | Why |
+| --- | --- |
+| `--share=network` | Game and runner downloads, game portal |
+| `--share=ipc` | X11 shared memory |
+| `--socket=x11` | Games run through XWayland; `fallback-x11` would remove it on Wayland |
+| `--socket=wayland` | The launcher, and Proton's optional Wayland driver |
+| `--socket=pulseaudio` | Game audio |
+| `--device=dri` | OpenGL and Vulkan, including the NVIDIA nodes |
+| `--device=input` | Controllers through `/dev/input` |
+| `--allow=devel` | `ptrace`, used by Wine |
+| `--allow=multiarch` | 32-bit programs inside Wine |
+| `--allow=per-app-dev-shm` | Shared `/dev/shm` between the app's instances |
+| `--talk-name=com.feralinteractive.GameMode` | GameMode |
+| `--filesystem=/run/udev:ro` | Controller enumeration |
+| `--filesystem=xdg-pictures` | Screenshots are saved without a dialog |
+| `--filesystem=xdg-config/MangoHud:ro` | The user's MangoHud configuration |
 
-Known consequences of the narrower FlatPark grants:
+Not granted: `--device=all`, `/media`, `/run/media` and `/mnt`. Bundles up to 1.0.0 had them.
+
+Known consequences of the narrow grants:
 
 - **Controllers:** anything that needs `hidraw` (for some pads: gyroscope, touchpad, adaptive
   triggers) or `uinput` (virtual controllers) is not available. Which controllers this affects in
@@ -97,8 +98,7 @@ Known consequences of the narrower FlatPark grants:
 - **Other drives:** the folder button shares a folder through the portal; a permanent share is
   `flatpak override --user --filesystem=<folder> io.github.FragolaTeam.Ichigo`.
 
-`flatpak override --user --device=all io.github.FragolaTeam.Ichigo` restores the device access of
-the bundle.
+`flatpak override --user --device=all io.github.FragolaTeam.Ichigo` restores access to all devices.
 
 gamescope and MangoHud come from `org.freedesktop.Platform.VulkanLayer` extensions; programs of
 the host cannot run in the sandbox. Proton, the runners and Vulkan run inside it; none of them,

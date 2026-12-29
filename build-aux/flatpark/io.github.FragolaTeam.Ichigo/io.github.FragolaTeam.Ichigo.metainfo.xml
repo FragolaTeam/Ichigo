@@ -7,27 +7,18 @@
   <summary>Play your favorite anime games on Linux</summary>
   <summary xml:lang="es">Juega a tus juegos favoritos de anime en Linux</summary>
   <description>
-    <p>Ichigo is an unofficial launcher for anime games on Linux: download, manage, configure and launch your games with Proton-based compatibility tools.</p>
-    <p>This package unpacks the official upstream release, unmodified.</p>
-    <p>Game folders outside the Flatpak data folder are not shared by default. Choose them in Ichigo, or grant a drive for good, for example:</p>
-    <p><code>flatpak override --user --filesystem=/run/media io.github.FragolaTeam.Ichigo</code></p>
-    <p>The same works for <code>--filesystem=/mnt</code> and <code>--filesystem=/media</code>.</p>
-    <p>Controllers work through evdev. Features that need raw HID or a virtual controller, and NTSYNC on Flatpak older than 1.18, need access to all devices:</p>
-    <p><code>flatpak override --user --device=all io.github.FragolaTeam.Ichigo</code></p>
-    <p>To undo every override:</p>
-    <p><code>flatpak override --user --reset io.github.FragolaTeam.Ichigo</code></p>
-    <p>gamescope and MangoHud are optional Flatpak extensions of org.freedesktop.Platform.VulkanLayer.</p>
+    <p>Ichigo is an unofficial launcher for anime games on Linux. It provides an all-in-one solution to download, manage, configure and launch your favorite games, with support for Proton-based compatibility tools.</p>
+    <p xml:lang="es">Ichigo es un lanzador no oficial de juegos de anime para Linux. Ofrece una solución integral para descargar, gestionar, configurar e iniciar tus juegos favoritos, con compatibilidad con herramientas basadas en Proton.</p>
   </description>    
   <developer id="io.github.fragolateam">
     <name>Fragola Team</name>
   </developer>
   <url type="homepage">https://github.com/FragolaTeam/Ichigo</url>
   <url type="vcs-browser">https://github.com/FragolaTeam/Ichigo</url>
-  <url type="bugtracker">https://github.com/FragolaTeam/Ichigo/issues</url>
+  <url type="bugtracker">https://github.com/flatpark/flatpark/issues/new?template=1-bug.yml&amp;title=%5BBug%5D+io.github.FragolaTeam.Ichigo%3A+&amp;app=io.github.FragolaTeam.Ichigo</url>
   <url type="faq">https://github.com/FragolaTeam/Ichigo#frequently-asked-questions</url>
   <url type="help">https://github.com/FragolaTeam/Ichigo#installation</url>
   <url type="translate">https://github.com/FragolaTeam/Ichigo/tree/main/crates/ichigo-locale/i18n</url>
-  <url type="contact">https://github.com/FragolaTeam/Ichigo/issues</url>
   <url type="contribute">https://github.com/FragolaTeam/Ichigo/pulls</url>
   <keywords>
     <keyword>anime</keyword>
@@ -91,7 +82,7 @@
     <color type="primary" scheme_preference="dark">#c58bea</color>
   </branding>
   <releases>
-    <release version="1.0.0" date="2026-12-01" type="stable">
+    <release version="1.0.0" date="2026-12-26" type="stable">
       <url type="details">https://github.com/FragolaTeam/Ichigo/releases/tag/v1.0.0</url>
       <description>
         <p>Initial release of the launcher</p>

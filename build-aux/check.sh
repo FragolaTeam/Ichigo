@@ -7,7 +7,8 @@
 #
 # Tiers (each is listed as RAN / SKIPPED with the reason in the summary):
 #   rules      python3 only        check-contracts.py, check-icons.py, check-version.py
-#   packaging  zstd, jq, bsdtar    build-aux/test-packaging.py
+#   parity     PyYAML              build-aux/flatpark/parity.py check
+#   packaging  zstd, jq, bsdtar    build-aux/test-packaging.py (also needs PyYAML)
 #   format     rustfmt             cargo fmt --check
 #   core-tests cargo + glib dev    tests of the crates that do not need GTK
 #   full       cargo + GTK stack   build, test and clippy of the whole workspace (what CI runs)
@@ -31,11 +32,20 @@ run "contracts" python3 -I build-aux/check-contracts.py .
 run "icons" python3 build-aux/check-icons.py .
 run "version" python3 build-aux/check-version.py "$version" Cargo.toml data/io.github.FragolaTeam.Ichigo.metainfo.xml.in
 
+# --- Flatpak parity ----------------------------------------------------------------------------
+yaml=0
+python3 -I -c 'import yaml' 2>/dev/null && yaml=1
+if [ "$yaml" = 1 ]; then
+    run "parity" python3 -I build-aux/flatpark/parity.py check
+else
+    skip "parity" "PyYAML is not installed"
+fi
+
 # --- packaging scripts ------------------------------------------------------------------------
-if command -v zstd >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && command -v bsdtar >/dev/null 2>&1; then
+if [ "$yaml" = 1 ] && command -v zstd >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && command -v bsdtar >/dev/null 2>&1; then
     run "packaging" build-aux/test-packaging.py
 else
-    skip "packaging" "zstd, jq or bsdtar is not installed"
+    skip "packaging" "zstd, jq, bsdtar or PyYAML is not installed"
 fi
 
 # --- format (rustfmt needs src/config.rs to exist; Meson generates it) -------------------------

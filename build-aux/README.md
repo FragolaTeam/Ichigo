@@ -60,6 +60,9 @@ The branch must show `stable`. If an older `master` build is installed, uninstal
 
 Releases also ship `ichigo-linux-x86_64.tar.zst`, the same build as a relocatable tree. See [docs/PACKAGING.md](../docs/PACKAGING.md).
 
+The sandbox keys of both manifests (`finish-args`, `add-extensions`, runtime) come from the FlatPark
+recipe; see [one configuration for every build](../docs/PACKAGING.md#one-configuration-for-every-build).
+
 ## Checks
 
 - `meson test -C builddir` runs these checks:
