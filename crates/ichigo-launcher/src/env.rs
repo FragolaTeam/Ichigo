@@ -49,6 +49,16 @@ impl GameLauncher {
         game.steam_game_id()
     }
 
+    /// `WINEDLLOVERRIDES`: Proton's Steam client shim for every game, plus what the game's
+    /// manifest disables.
+    fn dll_overrides(game: &GameCatalogEntry) -> String {
+        std::iter::once("lsteamclient")
+            .chain(game.disabled_dlls().iter().map(String::as_str))
+            .map(|name| format!("{name}=d"))
+            .collect::<Vec<_>>()
+            .join(";")
+    }
+
     pub(super) fn proton_env(
         game: &GameCatalogEntry,
         prefix_name: &str,
@@ -92,10 +102,7 @@ impl GameLauncher {
                 "STEAM_COMPAT_SHADER_PATH".into(),
                 format!("{compat_s}/shadercache"),
             ),
-            (
-                "WINEDLLOVERRIDES".into(),
-                "lsteamclient=d;KRSDKExternal.exe=d".into(),
-            ),
+            ("WINEDLLOVERRIDES".into(), Self::dll_overrides(game)),
             ("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP".into(), "1".into()),
         ];
         if let Some(locale) = ichigo_locale::wine_locale() {
@@ -469,5 +476,19 @@ mod tests {
         assert!(prefix.mangohud);
         assert_eq!(prefix.env, vec![("FOO".to_owned(), "1".to_owned())]);
         assert!(!text.iter().any(|word| word.contains("mangohud")));
+    }
+
+    #[test]
+    fn dll_overrides_follow_the_game_manifest() {
+        ichigo_games::fixtures::install();
+        let game = |id| ichigo_games::catalog::by_id(id).unwrap();
+        assert_eq!(
+            GameLauncher::dll_overrides(game("wuthering-waves")),
+            "lsteamclient=d;KRSDKExternal.exe=d"
+        );
+        assert_eq!(
+            GameLauncher::dll_overrides(game("genshin-impact")),
+            "lsteamclient=d"
+        );
     }
 }

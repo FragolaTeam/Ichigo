@@ -40,23 +40,18 @@ fn parse(text: &str) -> Option<Vec<String>> {
     )
 }
 
-/// Voice-over languages a game has installed, read from the `Audio_<Language>_pkg_version`
-/// manifests every installed voice pack leaves in the game folder (`Audio_Japanese_pkg_version`...).
-/// `None` for games without selectable voice packs.
+/// Voice-over languages a game has installed, read from the files every installed voice pack
+/// leaves in the game folder (`installed_markers` of the game manifest). `None` for games that do
+/// not declare them.
 fn installed_voice_packs(game: &GameCatalogEntry, destination: &Path) -> Option<Vec<String>> {
-    const AUDIO_MANIFESTS: [(&str, &str); 4] = [
-        ("en-us", "Audio_English(US)_pkg_version"),
-        ("ja-jp", "Audio_Japanese_pkg_version"),
-        ("ko-kr", "Audio_Korean_pkg_version"),
-        ("zh-cn", "Audio_Chinese_pkg_version"),
-    ];
-    if game.voice_packs().is_empty() {
+    let markers = game.voice_markers();
+    if markers.is_empty() {
         return None;
     }
-    let found: Vec<&str> = AUDIO_MANIFESTS
+    let found: Vec<&str> = markers
         .iter()
         .filter(|(_, file)| destination.join(file).is_file())
-        .map(|(code, _)| *code)
+        .map(|(code, _)| code.as_str())
         .collect();
     Some(game.normalize_voice_packs(&found))
 }

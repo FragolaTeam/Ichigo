@@ -257,13 +257,14 @@ pub(crate) fn show_launcher_preferences(parent: &adw::ApplicationWindow) {
             confirm_quit_while_downloading: confirm_quit.is_active(),
             pause_downloads_on_launch: pause_on_launch.is_active(),
             rolling_runners: rolling_runners.is_active(),
+            screenshot_enabled: screenshots.enabled(),
             screenshot_directory: screenshots.directory(),
             screenshot_trigger: screenshots.trigger(),
         };
         if let Err(error) = ichigo_core::settings::save_preferences(&preferences) {
             tracing::warn!("Could not save launcher preferences: {error:#}");
         }
-        crate::screenshot_service::preferences_saved(&preferences.screenshot_trigger);
+        crate::screenshot_service::preferences_saved(&preferences);
     });
 
     dialog.present(Some(parent));
@@ -346,7 +347,7 @@ fn runner_mode_group(
 }
 
 /// A preferences row with a switch on the right.
-fn switch_row(title: &str, subtitle: &str, switch: &Switch) -> adw::ActionRow {
+pub(crate) fn switch_row(title: &str, subtitle: &str, switch: &Switch) -> adw::ActionRow {
     switch.set_valign(Align::Center);
     switch.set_hexpand(false);
     let row = adw::ActionRow::new();

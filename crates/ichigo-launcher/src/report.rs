@@ -81,6 +81,8 @@ pub(super) struct LaunchReport<'a> {
     pub proton: &'a Path,
     pub runner_root: &'a Path,
     pub executable: &'a Path,
+    /// The program the ticket helper starts, for a game with a launcher ticket.
+    pub ticket_program: Option<&'a str>,
     pub cwd: &'a Path,
     pub prefix: &'a Path,
     pub prefix_existed: bool,
@@ -929,6 +931,12 @@ fn game_section(doc: &mut Doc, report: &LaunchReport) {
         format!("{:?}", report.settings.diagnose_location().status),
     );
     doc.kv("Executable", report.executable.display());
+    if let Some(program) = report.ticket_program {
+        doc.kv(
+            "Launcher ticket",
+            format!("yes, the helper starts {program}"),
+        );
+    }
     doc.kv("Working directory", report.cwd.display());
     doc.kv("Compat data", compat.display());
     doc.kv(
@@ -1109,7 +1117,11 @@ fn environment_section(doc: &mut Doc, report: &LaunchReport) {
         } else {
             ""
         };
-        doc.item(format!("{key}={value}{origin}"));
+        if key == crate::ticket::PAYLOAD_VARIABLE {
+            doc.item(format!("{key}=<{} bytes, not shown>", value.len()));
+        } else {
+            doc.item(format!("{key}={value}{origin}"));
+        }
     }
 
     doc.section("Inherited environment (relevant variables)");

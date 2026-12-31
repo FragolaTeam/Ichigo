@@ -118,6 +118,9 @@ pub struct Preferences {
     /// (`<provider>-rolling`) and a single runner that is replaced when a new version comes out.
     /// On by default; disabling it keeps one independent prefix per runner version.
     pub rolling_runners: bool,
+    /// Whether the screenshot key takes a picture. When off, the launcher asks the desktop for no
+    /// shortcut. On by default.
+    pub screenshot_enabled: bool,
     /// Folder that holds the per-game screenshot folders, as a host path. Empty means the default
     /// (`crate::screenshot::default_directory`); read it with `screenshot::base_directory`.
     pub screenshot_directory: String,
@@ -136,6 +139,7 @@ impl Default for Preferences {
             confirm_quit_while_downloading: true,
             pause_downloads_on_launch: false,
             rolling_runners: true,
+            screenshot_enabled: true,
             screenshot_directory: String::new(),
             screenshot_trigger: crate::screenshot::DEFAULT_TRIGGER.to_string(),
         }
@@ -187,6 +191,9 @@ fn load_preferences_from(path: &Path) -> Preferences {
             .unwrap_or(false),
         rolling_runners: key_file
             .boolean("Preferences", "rolling_runners")
+            .unwrap_or(true),
+        screenshot_enabled: key_file
+            .boolean("Preferences", "screenshot_enabled")
             .unwrap_or(true),
         screenshot_directory: key_file
             .string("Preferences", "screenshot_directory")
@@ -241,6 +248,11 @@ fn save_preferences_to(path: &Path, preferences: &Preferences) -> anyhow::Result
         "Preferences",
         "rolling_runners",
         preferences.rolling_runners,
+    );
+    key_file.set_boolean(
+        "Preferences",
+        "screenshot_enabled",
+        preferences.screenshot_enabled,
     );
     key_file.set_string(
         "Preferences",
@@ -297,6 +309,7 @@ mod tests {
             confirm_quit_while_downloading: false,
             pause_downloads_on_launch: true,
             rolling_runners: false,
+            screenshot_enabled: false,
             screenshot_directory: "/mnt/shots".to_string(),
             screenshot_trigger: "CTRL+F11".to_string(),
         }
@@ -319,6 +332,7 @@ mod tests {
             default.pause_downloads_on_launch
         );
         assert_ne!(changed.rolling_runners, default.rolling_runners);
+        assert_ne!(changed.screenshot_enabled, default.screenshot_enabled);
         assert_ne!(changed.screenshot_directory, default.screenshot_directory);
         assert_ne!(changed.screenshot_trigger, default.screenshot_trigger);
     }

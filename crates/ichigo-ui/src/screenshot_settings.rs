@@ -1,11 +1,11 @@
-//! The "Screenshots" group of the launcher preferences: the folder that holds the per-game
-//! folders, and the button that records the key which takes a screenshot (click it, press a key).
+//! The "Screenshots" group of the launcher preferences: the on/off switch, the folder that holds
+//! the per-game folders, and the button that records the key which takes a screenshot (click it, press a key).
 //!
 //! Only drawing and wiring live here. The rules (folder names, what a key is, what the button
 //! does with each event) are in `ichigo_core::screenshot`, with tests.
 
 use adw::prelude::*;
-use gtk::{gdk, gio, glib, Align, Button, Entry};
+use gtk::{gdk, gio, glib, Align, Button, Entry, Switch};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -14,14 +14,20 @@ use ichigo_core::screenshot::{self, CaptureEvent, KeyCapture, Modifiers};
 use ichigo_core::settings::Preferences;
 use ichigo_locale::fl;
 
-/// What the user chose in the group. It holds no widget (the key button is referenced weakly), so
-/// the handler that saves the preferences can keep it without keeping the dialog alive.
+/// What the user chose in the group. It holds no widget that leads back to the dialog (the key
+/// button is referenced weakly), so the handler that saves the preferences can keep it without
+/// keeping the dialog alive.
 pub(crate) struct ScreenshotChoice {
+    enabled: Rc<Cell<bool>>,
     directory: Rc<RefCell<String>>,
     key: Rc<KeyControl>,
 }
 
 impl ScreenshotChoice {
+    pub(crate) fn enabled(&self) -> bool {
+        self.enabled.get()
+    }
+
     /// The folder to store: empty while the default is in use.
     pub(crate) fn directory(&self) -> String {
         self.directory.borrow().clone()
@@ -39,11 +45,37 @@ pub(crate) fn screenshots_group(
 ) -> (adw::PreferencesGroup, ScreenshotChoice) {
     let group = adw::PreferencesGroup::new();
     group.set_title(&fl!("preferences-screenshots"));
+    let enabled = Rc::new(Cell::new(preferences.screenshot_enabled));
+    let switch = Switch::new();
+    switch.set_active(enabled.get());
+    switch.connect_active_notify({
+        let enabled = enabled.clone();
+        move |switch| enabled.set(switch.is_active())
+    });
+    group.add(&crate::menu::switch_row(
+        &fl!("preferences-screenshots-enabled-title"),
+        &fl!("preferences-screenshots-enabled-subtitle"),
+        &switch,
+    ));
     let directory = Rc::new(RefCell::new(preferences.screenshot_directory.clone()));
-    group.add(&folder_row(&directory));
+    let folder_row = folder_row(&directory);
     let (key_row, key) = key_row(dialog, &preferences.screenshot_trigger);
-    group.add(&key_row);
-    (group, ScreenshotChoice { directory, key })
+    for row in [&folder_row, &key_row] {
+        // Nothing to set up while no key takes screenshots.
+        switch
+            .bind_property("active", row, "sensitive")
+            .sync_create()
+            .build();
+        group.add(row);
+    }
+    (
+        group,
+        ScreenshotChoice {
+            enabled,
+            directory,
+            key,
+        },
+    )
 }
 
 // ---------------------------------------------------------------------------------------------

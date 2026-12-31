@@ -4,16 +4,20 @@ use serde_json::Value;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use ichigo_games::catalog::{GameCatalogEntry, GameSource};
+use ichigo_games::catalog::GameCatalogEntry;
 pub(crate) use ichigo_games::manifest::Freshness;
 
-mod hoyo;
-mod kuro;
+mod live;
+mod repository;
+
+use repository::Delivery;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
-    Sophon,
-    Kuro,
+    /// Content-defined chunks listed by a chunk manifest.
+    Chunked,
+    /// Files listed by a file index.
+    Indexed,
 }
 
 #[derive(Debug, Clone)]
@@ -21,7 +25,7 @@ pub struct DownloadJob {
     pub label: String,
     pub manifest: String,
     pub base_url: String,
-    /// LDiff jobs download patch ranges; Sophon jobs download compressed chunks.
+    /// Delta jobs download LDiff patch ranges; chunked jobs download whole content.
     pub protocol: DownloadProtocol,
     /// Installed version key used to select the matching LDiff patch set.
     pub from_version: Option<String>,
@@ -29,8 +33,9 @@ pub struct DownloadJob {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DownloadProtocol {
-    Sophon,
-    Ldiff,
+    /// The plan's [`Backend`] downloads the content.
+    Full,
+    Delta,
 }
 
 #[derive(Debug, Clone)]
@@ -152,18 +157,24 @@ pub(super) fn str_at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a str> {
     current.as_str()
 }
 
-/// Plan of a full install. `voices` are the voice-over language codes to include (HoYoverse games
-/// only; see [`GameCatalogEntry::voice_packs`]).
-pub fn resolve(game: &GameCatalogEntry, voices: &[String]) -> Result<InstallPlan> {
-    resolve_with(game, voices, Freshness::Revalidate)
+/// Job label of a voice pack. The voice code is read back from it (`operation::voice_code`).
+fn voice_label(code: &str) -> String {
+    format!("{code} voice pack")
 }
 
-fn resolve_with(
-    game: &GameCatalogEntry,
-    voices: &[String],
-    freshness: Freshness,
-) -> Result<InstallPlan> {
-    resolve_with_client(client()?, game, voices, freshness)
+fn download_manifest(game: &GameCatalogEntry, freshness: Freshness) -> Result<Value> {
+    let biz = game.manifest_biz();
+    ichigo_games::manifest::game_manifest(biz, freshness)
+        .with_context(|| format!("fetching the {biz} manifest"))
+}
+
+/// Plan of a full install. `voices` are the voice-over language codes to include (see
+/// [`GameCatalogEntry::voice_packs`]).
+pub fn resolve(game: &GameCatalogEntry, voices: &[String]) -> Result<InstallPlan> {
+    match game.live_catalog() {
+        Some(live) => live::resolve(client()?, live, game.manifest_biz(), voices),
+        None => repository::full_plan(&download_manifest(game, Freshness::Revalidate)?, voices),
+    }
 }
 
 pub(crate) fn resolve_update(
@@ -174,46 +185,50 @@ pub(crate) fn resolve_update(
     resolve_update_with(game, installed_version, voices, Freshness::Revalidate)
 }
 
+/// Prefer the LDiff published in the download manifest for a live version transition; otherwise
+/// take the full route, which reuses what is already on disk.
 fn resolve_update_with(
     game: &GameCatalogEntry,
     installed_version: &str,
     voices: &[String],
     freshness: Freshness,
 ) -> Result<InstallPlan> {
-    // Prefer the LDiff published in Ichigo's game manifests for a live version transition. The
-    // separate `extra.preload` entry is never used here: only game_versions/latest_version is safe to apply to live files.
-    if let GameSource::Hoyo { biz, .. } = game.source {
+    let root = download_manifest(game, freshness)?;
+    if repository::delivery(&root)? == Delivery::Chunked {
+        let biz = game.manifest_biz();
         if let Some(plan) =
-            hoyo::resolve_repository_update(client()?, biz, installed_version, voices, freshness)?
+            repository::update_plan_from_manifest(&root, biz, installed_version, voices)?
         {
             return Ok(plan);
         }
     }
-    resolve_with(game, voices, freshness)
+    match game.live_catalog() {
+        Some(live) => live::resolve(client()?, live, game.manifest_biz(), voices),
+        None => repository::full_plan(&root, voices),
+    }
 }
 
-/// Resolve the HoYoverse pre-download published in Ichigo's game manifests (never HoYoverse's own
-/// branch listing, which has no HDiff to offer). Kuro has no equivalent implementation in Ichigo.
+/// Resolve the pre-download published in the download manifest (never the live catalogue, which
+/// has no HDiff to offer). Only chunk games have one.
 pub fn resolve_preload(
     game: &GameCatalogEntry,
     installed_version: Option<&str>,
     voices: &[String],
 ) -> Result<Option<InstallPlan>> {
-    resolve_preload_with(game, installed_version, voices, Freshness::Revalidate)
+    let root = download_manifest(game, Freshness::Revalidate)?;
+    preload_of(game, &root, installed_version, voices)
 }
 
-fn resolve_preload_with(
+fn preload_of(
     game: &GameCatalogEntry,
+    root: &Value,
     installed_version: Option<&str>,
     voices: &[String],
-    freshness: Freshness,
 ) -> Result<Option<InstallPlan>> {
-    match game.source {
-        GameSource::Hoyo { biz, .. } => {
-            hoyo::resolve_predownload(client()?, biz, installed_version, voices, freshness)
-        }
-        GameSource::Kuro { .. } => Ok(None),
+    if repository::delivery(root)? != Delivery::Chunked {
+        return Ok(None);
     }
+    repository::preload_plan_from_manifest(root, game.manifest_biz(), installed_version, voices)
 }
 
 /// A pre-download is only valid when the game itself is an HDiff for the installed version: there
@@ -221,7 +236,7 @@ fn resolve_preload_with(
 pub(crate) fn is_hdiff_preload(plan: &InstallPlan) -> bool {
     plan.jobs
         .first()
-        .is_some_and(|job| job.protocol == DownloadProtocol::Ldiff && job.from_version.is_some())
+        .is_some_and(|job| job.protocol == DownloadProtocol::Delta && job.from_version.is_some())
 }
 
 /// Version of the pre-download that can be applied to `installed_version` right now, or `None`
@@ -230,7 +245,12 @@ pub(crate) fn is_hdiff_preload(plan: &InstallPlan) -> bool {
 /// button must simply stay hidden then.
 pub fn preload_version(game: &GameCatalogEntry, installed_version: &str) -> Result<Option<String>> {
     // A button that appears on its own: a recent copy of the manifest is enough.
-    let plan = match resolve_preload_with(game, Some(installed_version), &[], Freshness::Passive) {
+    let root = download_manifest(game, Freshness::Passive);
+    let plan = match root
+        .as_ref()
+        .map_err(|error| anyhow::anyhow!("{error:#}"))
+        .and_then(|root| preload_of(game, root, Some(installed_version), &[]))
+    {
         Ok(Some(plan)) => plan,
         Ok(None) => return Ok(None),
         Err(error) => {
@@ -241,12 +261,15 @@ pub fn preload_version(game: &GameCatalogEntry, installed_version: &str) -> Resu
     if !is_hdiff_preload(&plan) {
         return Ok(None);
     }
-    if let GameSource::Hoyo { game_id, biz } = game.source {
-        // Once the version is live it is a normal update (the update button's job).
-        let hint = hoyo::branch_hint(client()?, game_id, biz)?;
-        if !is_pending_preload(&plan.version, installed_version, &hint.main_version) {
-            return Ok(None);
-        }
+    // Once the version is live it is a normal update (the update button's job).
+    let live_version = match game.live_catalog() {
+        Some(live) => live::branch_hint(client()?, live, game.manifest_biz())?.main_version,
+        None => str_at(&root?, &["latest_version"])
+            .unwrap_or("unknown")
+            .to_owned(),
+    };
+    if !is_pending_preload(&plan.version, installed_version, &live_version) {
+        return Ok(None);
     }
     Ok(Some(plan.version))
 }
@@ -258,8 +281,8 @@ fn is_pending_preload(preload: &str, installed: &str, live: &str) -> bool {
 
 /// Is a newer live version published? Pre-download branches are deliberately excluded.
 pub(crate) fn update_available(game: &GameCatalogEntry, installed_version: &str) -> Result<bool> {
-    if let GameSource::Hoyo { game_id, biz } = game.source {
-        let hint = hoyo::branch_hint(client()?, game_id, biz)?;
+    if let Some(live) = game.live_catalog() {
+        let hint = live::branch_hint(client()?, live, game.manifest_biz())?;
         if let Some(answer) = decide_from_hint(&hint, installed_version) {
             return Ok(answer);
         }
@@ -270,7 +293,7 @@ pub(crate) fn update_available(game: &GameCatalogEntry, installed_version: &str)
 }
 
 /// `None` means the hint is not enough and the full plan must be resolved.
-fn decide_from_hint(hint: &hoyo::BranchHint, installed: &str) -> Option<bool> {
+fn decide_from_hint(hint: &live::BranchHint, installed: &str) -> Option<bool> {
     if hint.main_version == "unknown" {
         return None;
     }
@@ -279,18 +302,6 @@ fn decide_from_hint(hint: &hoyo::BranchHint, installed: &str) -> Option<bool> {
     }
     // A pre-download is a separate operation and must not make the live update button appear.
     Some(false)
-}
-
-fn resolve_with_client(
-    client: &Client,
-    game: &GameCatalogEntry,
-    voices: &[String],
-    freshness: Freshness,
-) -> Result<InstallPlan> {
-    match game.source {
-        GameSource::Hoyo { game_id, biz } => hoyo::resolve(client, game_id, biz, voices),
-        GameSource::Kuro { biz } => kuro::resolve(biz, freshness),
-    }
 }
 
 #[cfg(test)]
@@ -310,21 +321,21 @@ mod tests {
     #[test]
     fn a_preload_must_be_an_hdiff_of_the_installed_version() {
         let plan = |jobs| InstallPlan {
-            backend: Backend::Sophon,
+            backend: Backend::Chunked,
             version: "7.2.0".to_owned(),
             jobs,
         };
         assert!(is_hdiff_preload(&plan(vec![job(
-            DownloadProtocol::Ldiff,
+            DownloadProtocol::Delta,
             Some("7.1.0")
         )])));
-        // A full Sophon download is never a pre-download.
+        // A full download is never a pre-download.
         assert!(!is_hdiff_preload(&plan(vec![job(
-            DownloadProtocol::Sophon,
+            DownloadProtocol::Full,
             None
         )])));
         assert!(!is_hdiff_preload(&plan(vec![job(
-            DownloadProtocol::Ldiff,
+            DownloadProtocol::Delta,
             None
         )])));
         assert!(!is_hdiff_preload(&plan(Vec::new())));
@@ -332,7 +343,7 @@ mod tests {
 
     #[test]
     fn same_live_version_is_not_an_update_even_if_preload_exists() {
-        let hint = hoyo::BranchHint {
+        let hint = live::BranchHint {
             main_version: "5.0.0".to_owned(),
         };
         assert_eq!(decide_from_hint(&hint, "5.0.0"), Some(false));

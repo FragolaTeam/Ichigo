@@ -8,7 +8,10 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+aes.workspace = true
 anyhow.workspace = true
+base64.workspace = true
+cbc.workspace = true
 ichigo-core.workspace = true
 ichigo-downloads.workspace = true
 ichigo-games.workspace = true

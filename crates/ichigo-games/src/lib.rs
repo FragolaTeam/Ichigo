@@ -14,4 +14,5 @@ pub mod manifest;
 pub mod options;
 pub mod portal;
 pub mod portal_source;
+pub mod ticket;
 pub mod wishes;

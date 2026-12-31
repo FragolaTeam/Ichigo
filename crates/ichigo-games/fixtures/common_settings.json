@@ -6,6 +6,7 @@
     {"id": "sync", "kind": "choice", "group": "compatibility", "values": ["ntsync", "fsync", "esync", "none"], "default": null, "default_rule": "ntsync when /dev/ntsync is usable, else fsync", "overridable": false},
     {"id": "gamemode", "kind": "toggle", "group": "compatibility", "default": false, "overridable": true},
     {"id": "wayland", "kind": "toggle", "group": "compatibility", "default": false, "overridable": true},
+    {"id": "launch_on_host", "kind": "toggle", "group": "compatibility", "default": false, "overridable": false},
     {"id": "dedicated_gpu", "kind": "toggle", "group": "graphics", "default": false, "overridable": true},
     {"id": "dxvk_hud", "kind": "choice", "group": "graphics", "values": ["none", "fps", "fps,frametimes", "fps,frametimes,devinfo,gpuload", "full"], "default": "none", "overridable": true},
     {"id": "fsr", "kind": "toggle", "group": "graphics", "default": true, "overridable": true},

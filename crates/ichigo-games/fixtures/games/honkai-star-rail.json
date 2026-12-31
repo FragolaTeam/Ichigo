@@ -34,7 +34,12 @@
     "vendor": "hoyoverse",
     "biz": "hkrpg_global",
     "game_id": "4ziysqXOQ8",
-    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/hkrpg_global.json"
+    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/hkrpg_global.json",
+    "live": {
+      "protocol": "branch-build",
+      "branches_url": "https://sg-hyp-api.hoyoverse.com/hyp/hyp-connect/api/getGameBranches?launcher_id=VYTpXlbWo8&game_ids[]={game_id}",
+      "build_url": "https://sg-public-api.hoyoverse.com/downloader/sophon_chunk/api/getBuild"
+    }
   },
   "install": {
     "executables": [
@@ -43,7 +48,11 @@
     "executable_subdirs": [],
     "discovery_hints": [
       "starrail"
-    ]
+    ],
+    "version_file": {
+      "path": "config.ini",
+      "template": "[general]\nchannel=1\ncps=hoyoverse_PC\ngame_version={version}\nsub_channel=0\n"
+    }
   },
   "launch": {
     "compat_config": "noxalia",
@@ -81,6 +90,12 @@
       }
     },
     "voice_packs": {
+      "installed_markers": {
+        "en-us": "Audio_English(US)_pkg_version",
+        "ja-jp": "Audio_Japanese_pkg_version",
+        "ko-kr": "Audio_Korean_pkg_version",
+        "zh-cn": "Audio_Chinese_pkg_version"
+      },
       "languages": [
         "en-us",
         "ja-jp",

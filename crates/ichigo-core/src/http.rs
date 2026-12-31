@@ -14,7 +14,7 @@ const PORTAL_RAW: &str = "https://raw.githubusercontent.com/FragolaTeam/game-man
 const MANIFESTS_RAW: &str =
     "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests";
 
-/// URL of the manifest of `biz` (`hk4e_global`, `wuwa_global`, ...). The only place that builds it.
+/// URL of the manifest of `biz` (`<name>_global`, ...). The only place that builds it.
 pub fn game_manifest_url(biz: &str) -> String {
     format!("{MANIFESTS_RAW}/{biz}.json")
 }

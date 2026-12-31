@@ -82,6 +82,19 @@
     <color type="primary" scheme_preference="dark">#c58bea</color>
   </branding>
   <releases>
+    <release version="1.0.1" date="2026-12-31" type="stable">
+      <url type="details">https://github.com/FragolaTeam/Ichigo/releases/tag/v1.0.1</url>
+      <description>
+        <p>Optional screenshot key and broader game compatibility</p>
+        <p xml:lang="es">Tecla de captura opcional y mayor compatibilidad con juegos</p>
+        <ul>
+          <li>You can now turn off the screenshot key in the preferences</li>
+          <li xml:lang="es">Ahora puedes desactivar la tecla de captura en las preferencias</li>
+          <li>Games that depend on their official launcher can now be started, beginning with Silver Palace</li>
+          <li xml:lang="es">Ahora se pueden iniciar juegos que dependen de su lanzador oficial, empezando por Silver Palace</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-26" type="stable">
       <url type="details">https://github.com/FragolaTeam/Ichigo/releases/tag/v1.0.0</url>
       <description>

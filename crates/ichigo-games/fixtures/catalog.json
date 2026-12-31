@@ -65,26 +65,38 @@
         "es": "Petit Planet"
       },
       "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/petit-planet/game.json"
+    },
+    {
+      "id": "silver-palace",
+      "order": 70,
+      "name": {
+        "en": "Silver Palace",
+        "es": "Silver Palace"
+      },
+      "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/silver-palace/game.json"
     }
   ],
   "revisions": {
-    "common/settings.json": "187cc26fa3872946",
-    "games/genshin-impact/game.json": "71efdd96b660a56a",
+    "common/settings.json": "d54bcc6a45aff3d5",
+    "games/genshin-impact/game.json": "5cd95ae85c539c3b",
     "games/genshin-impact/logo.avif": "4c794ef3fb974bb3",
     "games/genshin-impact/poster.avif": "ddc0f7268f8cda33",
-    "games/honkai-impact-3rd/game.json": "acfecd35bf818159",
+    "games/honkai-impact-3rd/game.json": "0a9027710692ddb6",
     "games/honkai-impact-3rd/logo.avif": "6f384d43f6b34ee5",
     "games/honkai-impact-3rd/poster.avif": "feb797b7c563903a",
-    "games/honkai-star-rail/game.json": "04ea65c5879546cc",
+    "games/honkai-star-rail/game.json": "2a6046ee8b281c5c",
     "games/honkai-star-rail/logo.avif": "c3aaf8ddfdae979e",
     "games/honkai-star-rail/poster.avif": "78a3ae79609c4f0d",
-    "games/petit-planet/game.json": "e39d831213d11be5",
+    "games/petit-planet/game.json": "ebdc0bc96a36e083",
     "games/petit-planet/logo.avif": "d144d00069221eac",
     "games/petit-planet/poster.avif": "b7a5d241c2ee0a93",
-    "games/wuthering-waves/game.json": "fdfc925ad49d8d33",
+    "games/silver-palace/game.json": "0a8c40b9115bf373",
+    "games/silver-palace/logo.avif": "2092c33f86359e5b",
+    "games/silver-palace/poster.avif": "b671b6e30876f4b2",
+    "games/wuthering-waves/game.json": "6adf10c5c35ad0e0",
     "games/wuthering-waves/logo.avif": "a84cc91c5bc347da",
     "games/wuthering-waves/poster.avif": "c8278dc56a3e048b",
-    "games/zenless-zone-zero/game.json": "c35eac3e5dca2b28",
+    "games/zenless-zone-zero/game.json": "ec751970e0b42620",
     "games/zenless-zone-zero/logo.avif": "e13c773e6bac0d79",
     "games/zenless-zone-zero/poster.avif": "80931600d27c0b63",
     "vocabulary/audio_languages.json": "efcd1c0e50084207",
@@ -102,6 +114,6 @@
     "vocabulary/tag-icons/simulation.svg": "f99bfd2ec2a0bccd",
     "vocabulary/tag-icons/stylized.svg": "dbdbd7fc74d6a763",
     "vocabulary/tag-icons/turn-based.svg": "16de8e65875e876b",
-    "vocabulary/tags.json": "3ae08e1e8c652f4e"
+    "vocabulary/tags.json": "4d0dae92162bfe42"
   }
 }

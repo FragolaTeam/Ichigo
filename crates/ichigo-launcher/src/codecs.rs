@@ -1,4 +1,4 @@
-//! Video codecs for games that play movies (Genshin Impact's character demos, cutscenes...).
+//! Video codecs for games that play movies (character demos, cutscenes...).
 //!
 //! Wine plays those movies through GStreamer (`winegstreamer`), and they are H.264 + AAC. The
 //! GNOME runtime ships GStreamer and `gst-libav`, but its `libavcodec` is the stripped one with

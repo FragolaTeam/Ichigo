@@ -74,7 +74,7 @@ pub fn repair_game(
     worker::start(game, destination, cancel, sender, OperationKind::Repair);
 }
 
-/// Version of the HoYoverse pre-download currently published for the installed game, or `None`
+/// Version of the pre-download currently published for the installed game, or `None`
 /// when there is none (also when it is already installed or already live). Needs the network.
 pub fn available_preload(game: &GameCatalogEntry, destination: &Path) -> Result<Option<String>> {
     if !is_fully_downloaded(game, destination) {
@@ -88,10 +88,10 @@ pub fn available_preload(game: &GameCatalogEntry, destination: &Path) -> Result<
 
 /// Version of the pre-download already downloaded and waiting to be applied, if any.
 pub fn cached_preload_version(game_dir: &Path) -> Option<String> {
-    ichigo_installer::ldiff::cached_preload_version(game_dir)
+    ichigo_installer::preload::cached_preload_version(game_dir)
 }
 
-/// Download the current HoYoverse pre-download into Sophon's per-component cache.
+/// Download the current pre-download into the per-component cache.
 /// The installed game and its version metadata are left untouched.
 pub fn preload_game(
     game: GameCatalogEntry,

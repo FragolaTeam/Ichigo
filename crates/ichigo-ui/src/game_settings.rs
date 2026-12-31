@@ -450,7 +450,7 @@ pub(crate) fn open_game_settings(
         browse.connect_clicked(move |_| folder.pick(&window));
     }
 
-    // Wish history (Genshin Impact, Honkai: Star Rail, Zenless Zone Zero): copies the link the
+    // Wish history (games with the `wish_history` capability): copies the link the
     // game keeps in its web cache once the history has been opened in game. Games without such
     // a link get no group. It reads the folder as it is shown in the location row above.
     let wishes = {

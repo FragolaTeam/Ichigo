@@ -251,9 +251,12 @@ stateDiagram-v2
     Unavailable --> Registering: Start
     Registering --> Registering: Start
     Idle --> Idle: Stop
+    Registering --> Idle: Stop
+    Active --> Idle: Stop
+    Unavailable --> Idle: Stop
 ```
 
-`Idle` is the state until a game starts: the launcher asks the desktop for nothing before that. `Registering` is the portal call in flight (the desktop may ask the user to confirm). `Active` holds the key as the desktop describes it, which can differ from the one chosen in the preferences (the desktop owns the binding); the preferences show it. `Unavailable` means the desktop has no global shortcuts or the user refused; it is not final, the next `Start` tries again. An answer that arrives outside `Registering` is stale and changes nothing; the service also drops answers of an older registration with a generation number, because two registrations can overlap.
+`Idle` is the state until a game starts (the launcher asks the desktop for nothing before that), and again after `Stop`, when screenshots are turned off in the preferences. When to send `Start` or `Stop` is `shortcut_change`. `Registering` is the portal call in flight (the desktop may ask the user to confirm). `Active` holds the key as the desktop describes it, which can differ from the one chosen in the preferences (the desktop owns the binding); the preferences show it. `Unavailable` means the desktop has no global shortcuts or the user refused; it is not final, the next `Start` tries again. An answer that arrives outside `Registering` is stale and changes nothing; the service also drops answers of an older registration with a generation number, because two registrations can overlap.
 
 ## Logs
 

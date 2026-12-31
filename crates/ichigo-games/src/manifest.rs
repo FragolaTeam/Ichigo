@@ -48,7 +48,7 @@ pub fn cache_path(biz: &str) -> PathBuf {
         .join(format!("{biz}.json"))
 }
 
-/// The parsed manifest of `biz` (`hk4e_global`, ...), from the shared copy when it is current.
+/// The parsed manifest of `biz` (`<name>_global`, ...), from the shared copy when it is current.
 pub fn game_manifest(biz: &str, freshness: Freshness) -> Result<Value> {
     if !is_biz(biz) {
         bail!("`{biz}` is not a manifest name");

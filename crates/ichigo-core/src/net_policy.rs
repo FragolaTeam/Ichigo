@@ -44,7 +44,7 @@ pub fn host_of(url: &str) -> Option<&str> {
     (!host.is_empty()).then_some(host)
 }
 
-/// `url` without its query string and fragment: what may be written to a log (Sophon URLs carry
+/// `url` without its query string and fragment: what may be written to a log (build URLs carry
 /// a `password` in the query).
 pub fn without_query(url: &str) -> &str {
     &url[..url.find(['?', '#']).unwrap_or(url.len())]

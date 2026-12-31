@@ -219,13 +219,38 @@ pub fn parse_common_settings(text: &str) -> Result<Vec<CommonSetting>, String> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Source {
-    /// `hoyoverse` or `kuro`.
-    pub vendor: String,
     pub biz: String,
-    /// Only for `hoyoverse`.
-    pub game_id: Option<String>,
     /// Raw URL of the download manifest (`<biz>.json`).
     pub manifest: String,
+    /// The publisher's live catalogue, for games whose version and files can be asked for
+    /// directly. Without it the download manifest is the only source.
+    pub live: Option<LiveCatalog>,
+}
+
+/// `source.live`: protocol `branch-build` (a branch listing naming the live version, then a build
+/// listing of its chunk manifests).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveCatalog {
+    pub game_id: String,
+    /// Branch listing of `game_id`, ready to request.
+    pub branches_url: String,
+    /// Build listing, without its query.
+    pub build_url: String,
+}
+
+/// `install.version_file`: a file of the game folder that must record the installed version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VersionFile {
+    /// Plain `.ini` file name in the game folder.
+    pub path: String,
+    /// Contents, with `{version}` to replace.
+    pub template: String,
+}
+
+impl VersionFile {
+    pub fn render(&self, version: &str) -> String {
+        self.template.replace("{version}", version)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -289,6 +314,8 @@ pub struct VoiceSpec {
     /// Codes of `vocabulary/audio_languages.json`, in display order.
     pub languages: Vec<String>,
     pub default: Vec<String>,
+    /// `(code, file name)`: the file an installed pack leaves in the game folder.
+    pub installed_markers: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -360,8 +387,13 @@ pub struct GameManifest {
     pub source: Source,
     pub executables: Vec<String>,
     pub executable_subdirs: Vec<String>,
+    pub version_file: Option<VersionFile>,
     pub compat_config: String,
     pub steam_game_id: String,
+    /// Programs of the game Wine must not run (`launch.disabled_dlls`).
+    pub disabled_dlls: Vec<String>,
+    /// What the game expects from its launcher (`launch.launcher_ticket`, see `ticket`).
+    pub launcher_ticket: Option<crate::ticket::TicketSpec>,
     pub features: Features,
     pub options: Vec<OptionSpec>,
     /// Default changes of common settings (`{"gamemode": true}`).
@@ -386,15 +418,7 @@ pub fn parse_game(text: &str, expected_id: &str) -> Result<GameManifest, String>
         return Err("`name` has no text".into());
     }
     let source = root.get("source").ok_or("`source` is missing")?;
-    let source = Source {
-        vendor: string(source, "vendor").ok_or("`source.vendor` is missing")?,
-        biz: string(source, "biz").ok_or("`source.biz` is missing")?,
-        game_id: string(source, "game_id"),
-        manifest: string(source, "manifest").ok_or("`source.manifest` is missing")?,
-    };
-    if source.vendor == "hoyoverse" && source.game_id.is_none() {
-        return Err("a hoyoverse game needs `source.game_id`".into());
-    }
+    let source = parse_source(source)?;
     let media = root.get("media");
     let media_url = |key: &str| {
         media
@@ -462,6 +486,17 @@ pub fn parse_game(text: &str, expected_id: &str) -> Result<GameManifest, String>
         steam_game_id: launch
             .and_then(|l| string(l, "steam_game_id"))
             .unwrap_or_else(|| "0".to_owned()),
+        version_file: install
+            .and_then(|i| i.get("version_file"))
+            .and_then(parse_version_file),
+        disabled_dlls: launch
+            .map(|l| strings(l.get("disabled_dlls")))
+            .unwrap_or_default()
+            .into_iter()
+            // They are joined into `WINEDLLOVERRIDES`: no separator may pass.
+            .filter(|name| is_plain_name(name) && !name.contains([';', '=', ',', ' ']))
+            .collect(),
+        launcher_ticket: crate::ticket::from_launch(&id, launch),
         features,
         options,
         overrides: root
@@ -472,6 +507,52 @@ pub fn parse_game(text: &str, expected_id: &str) -> Result<GameManifest, String>
             .unwrap_or_default(),
         id,
     })
+}
+
+/// A file name with no directory part that cannot be `.` or `..`.
+fn is_plain_name(name: &str) -> bool {
+    !name.is_empty() && !name.contains(['/', '\\']) && !name.starts_with('.')
+}
+
+fn parse_source(source: &Value) -> Result<Source, String> {
+    let https =
+        |value: &Value, key: &str| string(value, key).filter(|url| url.starts_with("https://"));
+    // An unknown protocol or an incomplete block is ignored: the download manifest still works.
+    let live = source.get("live").and_then(|live| {
+        if string(live, "protocol")? != "branch-build" {
+            return None;
+        }
+        let game_id = string(source, "game_id")?;
+        // The id goes into a URL: refuse anything that could add or change its parameters.
+        if !game_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        {
+            return None;
+        }
+        Some(LiveCatalog {
+            branches_url: https(live, "branches_url")?.replace("{game_id}", &game_id),
+            build_url: https(live, "build_url")?,
+            game_id,
+        })
+    });
+    Ok(Source {
+        biz: string(source, "biz").ok_or("`source.biz` is missing")?,
+        manifest: string(source, "manifest").ok_or("`source.manifest` is missing")?,
+        live,
+    })
+}
+
+/// The portal is remote data that names a file the launcher will write: only a small `.ini`
+/// directly in the game folder is accepted.
+fn parse_version_file(value: &Value) -> Option<VersionFile> {
+    let path = string(value, "path")?;
+    let template = string(value, "template")?;
+    (is_plain_name(&path)
+        && path.ends_with(".ini")
+        && template.len() <= 1024
+        && template.contains("{version}"))
+    .then_some(VersionFile { path, template })
 }
 
 fn parse_features(features: Option<&Value>) -> Result<Features, String> {
@@ -542,7 +623,18 @@ fn parse_features(features: Option<&Value>) -> Result<Features, String> {
             .into_iter()
             .filter(|code| languages.contains(code))
             .collect();
-        out.voice_packs = Some(VoiceSpec { languages, default });
+        let installed_markers = languages
+            .iter()
+            .filter_map(|code| {
+                let file = string(voice.get("installed_markers")?, code)?;
+                is_plain_name(&file).then(|| (code.clone(), file))
+            })
+            .collect();
+        out.voice_packs = Some(VoiceSpec {
+            languages,
+            default,
+            installed_markers,
+        });
     }
     Ok(out)
 }
@@ -818,7 +910,44 @@ mod tests {
     fn petit_planet_folder_is_its_title() {
         let petit = game("petit-planet");
         assert_eq!(petit.folder_name, "Petit Planet");
-        assert_eq!(petit.source.game_id.as_deref(), Some("viiywh5G2H"));
+        assert_eq!(petit.source.live.unwrap().game_id, "viiywh5G2H");
+    }
+
+    #[test]
+    fn download_capabilities_are_read_from_data() {
+        let manifest = game("genshin-impact");
+        let live = manifest.source.live.unwrap();
+        assert!(live.branches_url.ends_with("&game_ids[]=gopR6Cufr3"));
+        let file = manifest.version_file.unwrap();
+        assert_eq!(file.path, "config.ini");
+        assert!(file.render("7.1.0").contains("\ngame_version=7.1.0\n"));
+        let markers = manifest.features.voice_packs.unwrap().installed_markers;
+        assert_eq!(markers.len(), 4);
+        assert!(game("wuthering-waves").source.live.is_none());
+        assert_eq!(game("wuthering-waves").disabled_dlls, ["KRSDKExternal.exe"]);
+    }
+
+    #[test]
+    fn unusable_capability_data_is_ignored_not_trusted() {
+        let base = fixture("genshin-impact");
+        let parse =
+            |from: &str, to: &str| parse_game(&base.replace(from, to), "genshin-impact").unwrap();
+        assert!(parse("branch-build", "other").source.live.is_none());
+        assert!(parse("https://sg-public-api", "http://sg-public-api")
+            .source
+            .live
+            .is_none());
+        assert!(parse("gopR6Cufr3", "a&b=c").source.live.is_none());
+        assert!(parse("\"config.ini\"", "\"../config.ini\"")
+            .version_file
+            .is_none());
+        assert!(parse("\"config.ini\"", "\"run.sh\"").version_file.is_none());
+        assert!(parse(
+            "\"compat_config\"",
+            "\"disabled_dlls\": [\"a;b=n\"], \"compat_config\""
+        )
+        .disabled_dlls
+        .is_empty());
     }
 
     #[test]
@@ -849,7 +978,7 @@ mod tests {
         let dir = format!("{}/fixtures", env!("CARGO_MANIFEST_DIR"));
         let read = |name: &str| std::fs::read_to_string(format!("{dir}/{name}")).unwrap();
         let index = parse_index(&read("catalog.json")).unwrap();
-        assert_eq!(index.games.len(), 6);
+        assert_eq!(index.games.len(), 7);
         assert!(index.tags_url.is_some() && index.common_settings_url.is_some());
         let tags = parse_tags(&read("tags.json")).unwrap();
         assert!(tags.values().all(|t| t.label.contains_key("en")));

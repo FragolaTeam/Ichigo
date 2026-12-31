@@ -49,6 +49,9 @@
     ]
   },
   "launch": {
+    "disabled_dlls": [
+      "KRSDKExternal.exe"
+    ],
     "compat_config": "noopwr,noxalia",
     "steam_game_id": "3513350"
   },

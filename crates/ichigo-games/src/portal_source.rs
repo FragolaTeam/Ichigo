@@ -437,7 +437,7 @@ mod tests {
         raw.audio_languages = Some("nope".into());
         let snapshot = assemble(&raw).unwrap();
         assert_eq!(snapshot.skipped.len(), 2);
-        assert_eq!(snapshot.games().len(), 6);
+        assert_eq!(snapshot.games().len(), 7);
     }
 
     #[test]
@@ -452,7 +452,7 @@ mod tests {
         let mut raw = fixtures::raw();
         raw.games.pop();
         let snapshot = assemble(&raw).unwrap();
-        assert_eq!(snapshot.games().len(), 5);
+        assert_eq!(snapshot.games().len(), 6);
         assert_eq!(snapshot.skipped.len(), 1);
     }
 

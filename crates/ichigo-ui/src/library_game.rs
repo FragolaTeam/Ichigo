@@ -162,7 +162,7 @@ pub(crate) fn open_library_game(
         flavor_of(game.id, &initial_settings.path),
     );
 
-    // Version of the pre-download HoYoverse publishes for this game right now (`None`: nothing to
+    // Version of the pre-download the publisher offers for this game right now (`None`: nothing to
     // pre-download). The preload button is shown only while this holds a version that is neither
     // installed nor already downloaded, so it follows the pre-download's whole life cycle.
     let preload_offer: PreloadOffer = Rc::new(RefCell::new(None));
@@ -721,7 +721,7 @@ pub(crate) fn open_library_game(
     navigation.push(&page);
 }
 
-/// How often an open library page asks HoYoverse again whether a pre-download was published.
+/// How often an open library page asks the publisher again whether a pre-download was published.
 const PRELOAD_RECHECK: Duration = Duration::from_secs(30 * 60);
 
 /// See `open_library_game`: the published pre-download's version, if any.

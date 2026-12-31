@@ -131,7 +131,7 @@ Before tightening something else, search the whole workspace for its name (`grep
 
 ## ichigo-patcher (LDiff pre-downloads and updates)
 
-`ichigo-installer` applies HoYoverse LDiff patches with
+`ichigo-installer` applies LDiff patches with
 [`ichigo-patcher`](https://github.com/FragolaTeam/ichigo-patcher), our fork of TwintailTeam's
 `hdiffpatch-rs`. It is a plain git dependency of `crates/ichigo-installer/Cargo.toml`, pinned by
 `rev`, so there is no adapter crate and no vendoring script any more (`crates/hdiffpatch-rs` and
@@ -150,24 +150,24 @@ cargo check -p ichigo-installer
 `crates/ichigo-installer` is a submodule: commit and push the `Cargo.toml` change inside it first,
 then commit the new gitlink here together with `Cargo.lock` and `cargo-sources.json`.
 
-HoYoverse LDiff pre-downloads fetch the LDiff protobuf manifest, then download each required
+LDiff pre-downloads fetch the LDiff protobuf manifest, then download each required
 patch range with HTTP Range requests from `<file_path>/<patch_id>`. Ranges are persisted under
 `<game>/.ichigo-preload/ldiff`; they are not applied during pre-download, so the live installation
 remains launchable until the user performs the update. The ranges are streamed to disk and progress is
 reported live (bytes counted as they arrive, smoothed network speed every 250 ms, same `SpeedMeter` as the
-Sophon engine), so the UI shows real traffic during the pre-download instead of 0 B/s.
-`ichigo-installer::ldiff::apply_cached_manifest_for_url`
+chunk installer), so the UI shows real traffic during the pre-download instead of 0 B/s.
+`ichigo-installer::delta::apply_cached_manifest_for_url`
 provides the verified HDiff application step for the subsequent update flow.
 
 A live update (`ichigo-downloads/src/operation.rs`) runs its jobs one after the other and patches
 every LDiff job **as soon as it is downloaded**, before the next job downloads anything
 (game data, then each voice pack: download, patch, download, patch...). Patching therefore has
 priority over fetching more content, and a later job failing never leaves the game half-updated:
-a voice pack whose LDiff cannot be downloaded or applied falls back to its own full Sophon
+a voice pack whose LDiff cannot be downloaded or applied falls back to its own full chunk
 manifest while the already patched game stays as it is; only a failure of the game's own LDiff
-redoes the whole plan through Sophon. Before downloading an LDiff job the update asks
-`ldiff::is_cached_for_url` (local, no network) whether the manifest and every patch range are
-already in `.ichigo-preload/ldiff`: that is the case after a pre-download, and then the job is
+redoes the whole plan in full. Before downloading an LDiff job the update asks
+`delta::is_cached_for_url` (local, no network) whether the manifest and every patch range are
+already in `.ichigo-preload/delta`: that is the case after a pre-download, and then the job is
 applied straight away without any download. The status line (and the details window) names each
 step with the job's position: "Downloading game data (1/2)", "Patching game data (1/2)",
 "Downloading ja-jp voice pack (2/2)", "Patching ja-jp voice pack (2/2)".
@@ -183,24 +183,24 @@ and closing the launcher shows a dedicated warning instead of the download one.
 ### How the launcher honours a stop during Patching
 
 ichigo-installer's `Phase::is_critical()` is only `Finalizing`. `Patching` is cooperative there:
-`ldiff::apply_cached_manifest_with` checks the cancel flag **between files** and returns
+`delta::apply_cached_manifest_with` checks the cancel flag **between files** and returns
 `InstallError::Cancelled`; a single HDiff application cannot be interrupted. The launcher keeps its
 own policy in `operation.rs` (`holds_cancel`: `Patching` or `Finalizing`): it does not drop the job
 future in those phases (that would orphan the blocking patch thread), it waits for the installer to
 stop on its own, which takes at most one file. The typed `Cancelled` is recognised with
 `was_cancelled` and becomes the launcher's `Cancelled(kind)`, so a stop during patching is a stop,
-never a reason to fall back to a full Sophon download.
+never a reason to fall back to a full download.
 
 ### What the launcher relies on from the installer
 
-- Job inputs are validated by `SophonJob::validate` / `KuroJob::validate` before any I/O: the slot
-  must not be blank and every URL must be `http(s)://`. `sophon_slot` and the source resolvers
+- Job inputs are validated by `ChunkedJob::validate` / `IndexedJob::validate` before any I/O: the slot
+  must not be blank and every URL must be `http(s)://`. `chunk_slot` and the source resolvers
   always produce such values; keep it that way when adding a source.
 - Operations on the same `(game dir, slot)` serialise inside the installer (`exclusive`), so a
   second job for the same slot waits instead of racing; the launcher already runs one operation per
   game at a time.
 - On-disk names (`.ichigo-preload/`, journals, stored manifests) belong to `layout.rs`; the launcher
-  does not build those paths by hand and goes through `game::*` and `ldiff::*`.
+  does not build those paths by hand and goes through `game::*` and `delta::*`.
 - `InstallError::category()` (`ErrorCategory`) is the stable way to classify an error; do not match
   on message text. Contract details: `crates/ichigo-installer/docs/CONTRACTS.md` and
   `crates/ichigo-installer/docs/STATE_MACHINES.md`.
@@ -208,24 +208,25 @@ never a reason to fall back to a full Sophon download.
 
 ## Game manifests
 
-Which version of a game is current, which LDiff diffs exist for it, (for Wuthering Waves) where
-its index lives and the artwork of its library page (see below) come from [FragolaTeam/game-manifests](https://github.com/FragolaTeam/game-manifests),
-one `<biz>.json` per game, fetched from the `manifests` branch of `raw.githubusercontent.com/FragolaTeam/game-manifests` (the portal, `catalog.json` and `games/`, comes from `main`). The URL is built in one
-place, `ichigo-core/src/http.rs` (`game_manifest_url`). The files have the same structure
-as TwintailTeam's: `latest_version`, `game_versions[]` and an optional `extra.preload`.
+Which version of a game is current, how its files are delivered, which LDiff diffs exist for it and
+the artwork of its library page (see below) come from
+[FragolaTeam/game-manifests](https://github.com/FragolaTeam/game-manifests), one `<biz>.json` per game, fetched from
+the `manifests` branch (`game_manifest_url` in `ichigo-core/src/http.rs`; the portal comes from `main`).
 
-| Game | `biz` | Live update | Pre-download |
-| --- | --- | --- | --- |
-| Genshin Impact | `hk4e_global` | LDiff matching the installed version, else Sophon | `extra.preload` only |
-| Honkai: Star Rail | `hkrpg_global` | same | same |
-| Zenless Zone Zero | `nap_global` | same | same |
-| Honkai Impact 3rd | `bh3_global` | never has LDiff, so always Sophon | `extra.preload` if published |
-| Petit Planet | `hyg_global` | same (the manifest publishes no diffs yet, so Sophon) | `extra.preload` if published |
-| Wuthering Waves | `wuwa_global` | Kuro index (`index_file`, `res_list_url`) | none |
+The launcher never looks at who publishes a game:
+
+| Data | Effect |
+| --- | --- |
+| `download_mode` `DOWNLOAD_MODE_CHUNK` | Chunk installer. A live update uses the LDiff of the installed version when published, else the full route. Pre-download only from `extra.preload`. |
+| `download_mode` `DOWNLOAD_MODE_RAW` | File-index installer (`index_file`, `res_list_url`). No pre-download. |
+| `source.live` (protocol `branch-build`) | Full installs, repairs and the update check ask the publisher. Without it the download manifest is the only source; a chunk game then needs one `game.full` entry per region. |
+| `install.version_file` | `.ini` written after an install. |
+| `launch.disabled_dlls` | Added to `WINEDLLOVERRIDES`. |
+| `features.voice_packs.installed_markers` | Files that tell which voice packs are installed. |
 
 ### Artwork
 
-The background, animated background and overlay of every game (HoYoverse and Kuro alike) are read from the
+The background, animated background and overlay of every game  are read from the
 `assets` of the manifest's current version (`latest_version`, else the last entry); the launcher builds and
 scrapes nothing. `assets` has the same shape in every manifest:
 
@@ -242,14 +243,11 @@ not publish uses `en`. `game_icon` is not read yet. The reader is `artwork_urls`
 `ichigo-media/src/backgrounds.rs` (pure, tested with the shape above); the downloaded file is kept while the address
 stored next to it (`background.url`, `background.video.url`, `background-overlay.url`) is still the manifest's.
 
-All HoYoverse games share one code path (`ichigo-downloads/src/sources/hoyo.rs`); nothing is
-per-game. `extra.preload` is the **only** source of a pre-download: its `game.diff` entry matching the installed
-version, plus the full voice packs the user selected. The pre-download button stays hidden until that entry is
-published in FragolaTeam/game-manifests, even when HoYoverse has already announced its own `pre_download`
-branch: that branch and Sophon's `getBuild` only describe a full build and a pre-download has no full-download
-fallback (it must be an HDiff). A manifest with no `extra.preload` (absent, `null` or `{}`) simply publishes no
-pre-download; one that is present but has no diff for the installed version is an error. The unit tests in
-`hoyo.rs` cover those shapes without the network.
+`extra.preload` is the **only** source of a pre-download: its `game.diff` entry matching the installed version,
+plus the selected voice packs. The button stays hidden until it is published, even if the publisher already announced
+a pre-download branch: a live catalogue only describes full builds, and a pre-download has no full-download fallback.
+An absent, `null` or `{}` `extra.preload` publishes none; one without a diff for the installed version is an error.
+The tests of `ichigo-downloads/src/sources/repository.rs` cover these shapes.
 
 ### Game portal
 
@@ -289,11 +287,6 @@ registry the rest reads):
 Settings the user changed for a game's options are stored as `[Options] <option id>=<value>` in the game's
 settings file (only values that differ from the manifest's default). Files from before the portal kept the
 Graphics API as `[Game] graphics_api`; it is adopted once under the same option id.
-
-What is still not manifest-driven, on purpose: the HoYoverse audio-pack marker file names
-(`Audio_English(US)_pkg_version`...) in `ichigo-downloads/src/voice.rs`, which are a property of the Sophon install
-layout, and the Kuro-specific `KRSDKExternal.exe=d` Wine DLL override in `ichigo-launcher/src/env.rs`, which is
-applied to every game today. Neither names a game.
 
 ### Voice-over packs
 

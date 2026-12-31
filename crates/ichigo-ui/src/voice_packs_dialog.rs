@@ -1,4 +1,4 @@
-//! The "Voice-over languages" prompt shown before a HoYoverse game is installed.
+//! The "Voice-over languages" prompt shown before a game with voice packs is installed.
 //!
 //! Same idea as the an-anime-team launchers: one switch per voice-over package the game offers,
 //! only English on by default. Every switch may be turned off, which installs the game without

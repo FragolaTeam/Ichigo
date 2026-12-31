@@ -26,6 +26,7 @@ mod mangohud;
 mod prefix;
 mod report;
 mod sync;
+mod ticket;
 mod wayland;
 
 pub use location::{LocationCheck, Purpose};
@@ -263,7 +264,7 @@ impl GameLauncher {
             _ => info!("[launch] wayland: {}", wayland_plan.describe()),
         }
 
-        // Movies inside the game (Genshin's character demos) need the complete FFmpeg in the
+        // Movies inside the game (character demos, cutscenes) need the complete FFmpeg in the
         // sandbox (see `codecs`). Not fatal: the game runs, only its videos would not play.
         if let codecs::CodecSupport::Missing = Self::codec_support() {
             warn!(
@@ -313,10 +314,27 @@ impl GameLauncher {
         } else {
             "waitforexitandrun"
         };
-        let windows_exe = Self::windows_path(&executable);
+        let mut windows_exe = Self::windows_path(&executable);
         // The user's own arguments come last, including those typed after `%command%`.
         let mut game_args = Self::game_args(game, settings);
         game_args.extend(command_prefix.game_args.iter().cloned());
+        // A game that needs its launcher's ticket is started by a helper that hands it over (see
+        // `ticket`): the helper takes the executable's place and the game becomes its argument.
+        let ticket = game
+            .launcher_ticket()
+            .map(|spec| ticket::prepare(game, spec, &cwd, &prefix))
+            .transpose()?;
+        let ticket_program = ticket
+            .as_ref()
+            .and_then(|ticket| ticket.args.first().cloned());
+        if let Some(ticket) = ticket {
+            windows_exe = Self::windows_path(&ticket.helper);
+            game_args.splice(0..0, ticket.args.into_iter().map(OsString::from));
+            for (key, value) in ticket.env {
+                env.retain(|(existing, _)| *existing != key);
+                env.push((key, value));
+            }
+        }
         let gamescope_prefix: Option<Vec<OsString>> = gamescope_source.as_ref().map(|source| {
             // The source's own options come first so the user's can override them.
             let mut options = source.leading_options(&settings.environment);
@@ -391,6 +409,7 @@ impl GameLauncher {
             proton: &proton,
             runner_root: &runner_root,
             executable: &executable,
+            ticket_program: ticket_program.as_deref(),
             cwd: &cwd,
             prefix: &prefix,
             prefix_existed,

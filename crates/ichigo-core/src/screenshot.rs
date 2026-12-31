@@ -62,8 +62,8 @@ pub fn base_directory(configured: &str, default: &Path) -> PathBuf {
 
 /// A safe folder (and file) name for a game: path separators, characters that file systems on
 /// other platforms refuse (`: * ? " < > |`) and control characters become spaces, runs of white
-/// space collapse, and dots and spaces at the ends are dropped. `Honkai: Star Rail` becomes
-/// `Honkai Star Rail`. `None`, or a name that is nothing after cleaning, is [`UNKNOWN_GAME_FOLDER`].
+/// space collapse, and dots and spaces at the ends are dropped. `Name: Subtitle` becomes
+/// `Name Subtitle`. `None`, or a name that is nothing after cleaning, is [`UNKNOWN_GAME_FOLDER`].
 pub fn game_folder_name(game: Option<&str>) -> String {
     let spaced: String = game
         .unwrap_or_default()
@@ -408,7 +408,7 @@ pub enum ShortcutPhase {
 /// What happened to the registration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShortcutEvent {
-    /// Register (again): at startup and whenever the preferences are saved.
+    /// Register (again): see [`shortcut_change`].
     Start,
     Registered {
         trigger: Option<String>,
@@ -438,6 +438,48 @@ pub fn shortcut_step(phase: &ShortcutPhase, event: &ShortcutEvent) -> ShortcutPh
         }
         (ShortcutPhase::Registering, ShortcutEvent::Failed) => ShortcutPhase::Unavailable,
         (other, _) => other.clone(),
+    }
+}
+
+/// What to do with the registration when a game starts or the preferences are saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShortcutChange {
+    /// Ask the desktop for the shortcut (again).
+    Register,
+    /// End the session with the desktop.
+    Stop,
+    Keep,
+}
+
+/// Decides [`ShortcutChange`] from the phase, the key that was last asked for, the preferences
+/// (`enabled`, `trigger`) and whether a game is running. A launcher that never starts a game never
+/// asks the desktop for anything.
+///
+/// | Enabled | Phase | Condition | Change |
+/// | --- | --- | --- | --- |
+/// | no | Idle | | Keep |
+/// | no | other | | Stop |
+/// | yes | Idle | a game runs | Register |
+/// | yes | Idle | no game | Keep |
+/// | yes | other | the key changed | Register |
+/// | yes | other | same key | Keep |
+pub fn shortcut_change(
+    phase: &ShortcutPhase,
+    registered: Option<&str>,
+    enabled: bool,
+    trigger: &str,
+    game_running: bool,
+) -> ShortcutChange {
+    let idle = *phase == ShortcutPhase::Idle;
+    let wanted = if idle {
+        game_running
+    } else {
+        registered != Some(trigger)
+    };
+    match (enabled, idle, wanted) {
+        (false, false, _) => ShortcutChange::Stop,
+        (true, _, true) => ShortcutChange::Register,
+        _ => ShortcutChange::Keep,
     }
 }
 
@@ -727,6 +769,36 @@ mod tests {
                     consumed: consumes
                 },
                 "{state:?} + {event:?}"
+            );
+        }
+    }
+
+    /// Every branch of [`shortcut_change`].
+    #[test]
+    fn shortcut_change_truth_table() {
+        use ShortcutChange::{Keep, Register, Stop};
+        use ShortcutPhase::{Active, Idle, Registering, Unavailable};
+        let active = Active { trigger: None };
+        // (phase, registered key, enabled, game running, change)
+        let cases = [
+            (&Idle, None, true, true, Register),
+            (&Idle, None, true, false, Keep),
+            (&Idle, None, false, true, Keep),
+            (&Idle, None, false, false, Keep),
+            (&Registering, Some("F12"), false, true, Stop),
+            (&active, Some("F12"), false, false, Stop),
+            (&Unavailable, Some("F12"), false, true, Stop),
+            (&Registering, Some("F12"), true, true, Keep),
+            (&active, Some("F12"), true, false, Keep),
+            (&Unavailable, Some("F12"), true, true, Keep),
+            (&active, Some("F11"), true, false, Register),
+            (&Unavailable, Some("F11"), true, true, Register),
+        ];
+        for (phase, registered, enabled, running, expected) in cases {
+            assert_eq!(
+                shortcut_change(phase, registered, enabled, "F12", running),
+                expected,
+                "{phase:?} {registered:?} enabled={enabled} running={running}"
             );
         }
     }

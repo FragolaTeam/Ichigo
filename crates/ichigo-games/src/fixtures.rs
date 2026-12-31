@@ -28,6 +28,7 @@ const GAMES: &[(&str, &str)] = &[
     game!("honkai-impact-3rd"),
     game!("wuthering-waves"),
     game!("petit-planet"),
+    game!("silver-palace"),
 ];
 
 /// The portal's files as the launcher would have fetched them.

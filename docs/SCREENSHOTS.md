@@ -34,6 +34,14 @@ there earlier; the preferences show what the desktop reports (machine 9 of
 at launcher start, and registered again when the key is changed. A desktop without the portal
 leaves the key unusable and the preferences say so.
 
+## Turning it off
+
+The preferences have a switch, on by default (`screenshot_enabled`). When it is off the launcher
+asks the desktop for no shortcut, and releases the one it holds when the preferences are saved
+(so the key is not taken from the game). The folder and key rows are greyed out and keep their
+values. Turning it on while a game runs registers the shortcut at once.
+`screenshot::shortcut_change` decides this (tests included).
+
 ## The picture, and permissions
 
 The **Screenshot portal** takes the picture (no dialog) and returns a file, which is moved into

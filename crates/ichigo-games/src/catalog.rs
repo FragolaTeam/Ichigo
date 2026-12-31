@@ -15,19 +15,9 @@ use std::collections::BTreeMap;
 use std::sync::RwLock;
 
 use crate::portal::{
-    self, CommonSetting, FpsUnlockSpec, GameManifest, Localized, OptionSpec, TagInfo,
+    self, CommonSetting, FpsUnlockSpec, GameManifest, LiveCatalog, Localized, OptionSpec, TagInfo,
+    VersionFile,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GameSource {
-    /// A HoYoverse game: Sophon, identified by `game_id` and `biz`.
-    Hoyo {
-        game_id: &'static str,
-        biz: &'static str,
-    },
-    /// A Kuro game: its index is found through the download manifest of `biz`.
-    Kuro { biz: &'static str },
-}
 
 /// One game of the registry. Everything it says comes from its `game.json`.
 #[derive(Debug, Clone, Copy)]
@@ -44,7 +34,6 @@ pub struct GameCatalogEntry {
     pub logo: &'static str,
     /// Store listing the promotional images are fetched from (`media.store.id`).
     pub play_id: &'static str,
-    pub source: GameSource,
     data: &'static GameManifest,
 }
 
@@ -87,23 +76,6 @@ impl Snapshot {
                 continue;
             }
             let data: &'static GameManifest = Box::leak(Box::new(manifest));
-            let source = match data.source.vendor.as_str() {
-                "hoyoverse" => GameSource::Hoyo {
-                    // `parse_game` guarantees the id for this vendor.
-                    game_id: data.source.game_id.as_deref().unwrap_or_default(),
-                    biz: &data.source.biz,
-                },
-                "kuro" => GameSource::Kuro {
-                    biz: &data.source.biz,
-                },
-                other => {
-                    skipped.push(format!(
-                        "{}: unknown vendor `{other}`, this launcher cannot download it",
-                        data.id
-                    ));
-                    continue;
-                }
-            };
             games.push(GameCatalogEntry {
                 id: &data.id,
                 title: portal::pick(&data.name, &default_language, &default_language),
@@ -111,7 +83,6 @@ impl Snapshot {
                 poster: &data.poster_url,
                 logo: &data.logo_url,
                 play_id: &data.store_id,
-                source,
                 data,
             });
         }
@@ -210,8 +181,8 @@ pub struct GameTag {
 /// A voice-over package that a game offers as a separate download.
 #[derive(Debug, Clone, Copy)]
 pub struct VoicePack {
-    /// HoYoverse language code. It is the Sophon manifest's `matching_field` and the `language`
-    /// of the game manifests, and it names the pack's install slot (`en-us`, `ja-jp`...).
+    /// Language code. It is the `language` (or `matching_field`) of the download entries and
+    /// names the pack's install slot (`en-us`, `ja-jp`...).
     pub code: &'static str,
     names: Option<&'static Localized>,
 }
@@ -226,13 +197,13 @@ impl VoicePack {
 
 /// What the wish-history export can do for one game.
 ///
-/// HoYoverse games keep the link of their in-game history (the page wish trackers import from)
-/// in the web cache of the game's embedded browser, but only after the player has opened that
-/// history once. The link is recognised by the `game_biz` it carries, not by the id of the
+/// Games with this capability keep the link of their in-game history (the page wish trackers
+/// import from) in the web cache of their embedded browser, but only after the player has opened
+/// that history once. The link is recognised by the `game_biz` it carries, not by the id of the
 /// event page, because those ids change between game versions.
 #[derive(Debug, Clone, Copy)]
 pub struct WishSupport {
-    /// `game_biz` of the link without its region suffix (`hk4e` for `hk4e_global` and `hk4e_cn`).
+    /// `game_biz` of the link without its region suffix (`abc` for `abc_global` and `abc_cn`).
     pub biz_prefix: &'static str,
     screen_label: &'static Localized,
 }
@@ -254,9 +225,26 @@ impl GameCatalogEntry {
 
     /// `biz` of the game's download manifest in FragolaTeam/game-manifests.
     pub fn manifest_biz(&self) -> &'static str {
-        match self.source {
-            GameSource::Hoyo { biz, .. } | GameSource::Kuro { biz } => biz,
-        }
+        &self.data.source.biz
+    }
+
+    /// The publisher's live catalogue, `None` when the download manifest is the only source.
+    pub fn live_catalog(&self) -> Option<&'static LiveCatalog> {
+        self.data.source.live.as_ref()
+    }
+
+    /// The file of the game folder that must record the installed version, if the game has one.
+    pub fn version_file(&self) -> Option<&'static VersionFile> {
+        self.data.version_file.as_ref()
+    }
+
+    /// `(code, file name)` of the files installed voice packs leave in the game folder.
+    pub fn voice_markers(&self) -> &'static [(String, String)] {
+        self.data
+            .features
+            .voice_packs
+            .as_ref()
+            .map_or(&[], |voice| voice.installed_markers.as_slice())
     }
 
     /// Name of the game in the interface language.
@@ -323,7 +311,16 @@ impl GameCatalogEntry {
         &self.data.compat_config
     }
 
+    /// Programs of the game Wine must not run.
+    pub fn disabled_dlls(&self) -> &'static [String] {
+        &self.data.disabled_dlls
+    }
+
     /// Steam app id the runner is told the game has (`0` for "none").
+    pub fn launcher_ticket(&self) -> Option<&'static crate::ticket::TicketSpec> {
+        self.data.launcher_ticket.as_ref()
+    }
+
     pub fn steam_game_id(&self) -> &'static str {
         &self.data.steam_game_id
     }
@@ -444,7 +441,7 @@ mod tests {
     fn every_portal_game_is_in_the_registry_in_catalog_order() {
         fixtures::install();
         let ids: Vec<_> = games().iter().map(|g| g.id).collect();
-        assert_eq!(ids.len(), 6, "{ids:?}");
+        assert_eq!(ids.len(), 7, "{ids:?}");
         assert!(ids.contains(&"petit-planet"));
     }
 
@@ -502,7 +499,8 @@ mod tests {
             .collect();
         assert_eq!(supported.len(), 3, "{supported:?}");
         for game in games() {
-            if let (Some(w), GameSource::Hoyo { biz, .. }) = (game.wish_history(), game.source) {
+            if let Some(w) = game.wish_history() {
+                let biz = game.manifest_biz();
                 assert!(biz.starts_with(w.biz_prefix), "{}", game.id);
                 assert!(!w.screen_label().is_empty());
             }
@@ -518,7 +516,7 @@ mod tests {
     }
 
     #[test]
-    fn a_duplicate_folder_or_unknown_vendor_is_left_out_alone() {
+    fn a_duplicate_folder_or_id_is_left_out_alone() {
         let raw = fixtures::raw();
         let mut manifests: Vec<_> = raw
             .games
@@ -528,11 +526,6 @@ mod tests {
         let mut clone = manifests[0].clone();
         clone.id = "clone".into();
         manifests.push(clone);
-        let mut alien = manifests[1].clone();
-        alien.id = "alien".into();
-        alien.folder_name = "Alien".into();
-        alien.source.vendor = "nobody".into();
-        manifests.push(alien);
         let snapshot = Snapshot::build(
             "en".into(),
             manifests,
@@ -541,7 +534,27 @@ mod tests {
             vec![],
             vec![],
         );
-        assert_eq!(snapshot.games.len(), 6);
-        assert_eq!(snapshot.skipped.len(), 2, "{:?}", snapshot.skipped);
+        assert_eq!(snapshot.games.len(), 7);
+        assert_eq!(snapshot.skipped.len(), 1, "{:?}", snapshot.skipped);
+    }
+
+    /// A game the launcher has never heard of, from a publisher it has never heard of, is
+    /// offered from its manifest alone.
+    #[test]
+    fn a_new_game_needs_only_its_manifest() {
+        let text = include_str!("../fixtures/games/silver-palace.json")
+            .replace("silver-palace", "new-game")
+            .replace("Silver Palace", "New Game")
+            .replace("\"elementa\"", "\"someone-new\"");
+        let manifest = crate::portal::parse_game(&text, "new-game").unwrap();
+        let snapshot = Snapshot::build(
+            "en".into(),
+            vec![manifest],
+            Default::default(),
+            Default::default(),
+            vec![],
+            vec![],
+        );
+        assert_eq!(snapshot.games.len(), 1, "{:?}", snapshot.skipped);
     }
 }

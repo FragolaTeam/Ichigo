@@ -6,7 +6,7 @@ Before you start, run `build-aux/check.sh` once to know your baseline; after, ru
 
 ## Add a game
 
-**You do not change the launcher.** A game exists in the launcher when its manifest is published in FragolaTeam/game-manifests (`games/<id>/game.json`, listed in `catalog.json`; the format is that repository's `docs/GAME_FORMAT.md`) and disappears when it is retired. Everything a game has comes from there: name, description and tags in every language, icon and poster (raw GitHub URLs), folder name, executables, Wine/Steam launch settings, voice packs, wish-history and FPS-unlock support, and the extra options (graphics API, resource tier...) with their launch arguments and constraints. The settings window draws those options from the manifest (`ichigo-ui/src/option_controls.rs`); the launch applies them through `ichigo-games/src/options.rs`.
+**You do not change the launcher.** A game exists in the launcher when its manifest is published in FragolaTeam/game-manifests (`games/<id>/game.json`, listed in `catalog.json`; the format is that repository's `docs/GAME_FORMAT.md`) and disappears when it is retired. The publisher is irrelevant to the launcher: it decides how to download from `download_mode`, `source.live`, `install.version_file`, `launch.disabled_dlls` and the features. Everything a game has comes from there: name, description and tags in every language, icon and poster (raw GitHub URLs), folder name, executables, Wine/Steam launch settings, voice packs, wish-history and FPS-unlock support, and the extra options (graphics API, resource tier...) with their launch arguments and constraints. The settings window draws those options from the manifest (`ichigo-ui/src/option_controls.rs`); the launch applies them through `ichigo-games/src/options.rs`.
 
 The launcher reads the portal at start (cache first, network in the background; see [DEVELOPMENT.md](DEVELOPMENT.md#game-portal)). To see a new game locally, publish its manifest or refresh the portal; no build is needed.
 
@@ -14,9 +14,10 @@ What still needs code, because it is a *new kind of thing* and not a new game:
 
 | New... | Where |
 | --- | --- |
-| Vendor (neither `hoyoverse` nor `kuro`): a game from it is skipped with a log line until the launcher can download it | `ichigo-games/src/catalog.rs` (`GameSource`), `ichigo-downloads/src/sources/` |
+| Download format (besides `DOWNLOAD_MODE_CHUNK` and `DOWNLOAD_MODE_RAW`) or live-catalogue protocol (besides `branch-build`) | `ichigo-downloads/src/sources/` (`repository.rs`, `live.rs`), `portal.rs` (`parse_source`), an `ichigo-installer` method |
 | Feature the settings window must offer (like `fps_unlock`) | `ichigo-games/src/portal.rs` (parse it), the page that offers it |
 | Option kind (besides `choice`, `toggle`, `number`, `text`) | `portal.rs` (`OptionKind`), `options.rs`, `option_controls.rs` |
+| Kind of launcher ticket (besides AES-CBC text in a shared-memory mapping) | `ichigo-games/src/ticket.rs` (parse it), `ichigo-launcher/src/ticket.rs` and `helper/ticket.c` (hand it over) |
 | Common setting a constraint can disable | `option_controls.constrain_common("<id>", ...)` in `game_settings.rs` |
 
 Guard rails: the `game-catalog` rule of `check-contracts.py` fails if a game id or `biz` of the portal's fixtures appears as a literal in non-test code, or if per-game text (`catalog-*`, `tag-*`, `voice-pack-*`) comes back to the Fluent files. The tests use `crates/ichigo-games/fixtures` (copies of real manifests; refresh with `build-aux/sync-fixtures.sh <game-manifests checkout>` and keep the list in `fixtures.rs` in step).

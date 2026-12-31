@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "silver-palace",
+  "order": 70,
+  "name": {
+    "en": "Silver Palace",
+    "es": "Silver Palace"
+  },
+  "developer": "Silver Studio",
+  "publisher": "Elementa",
+  "description": {
+    "en": "Silver Palace is an open-world action-adventure RPG centered on detective mysteries.\nInvestigate perplexing cases, forge bonds, and write your own story.\n\nIn the third year of Queen Feliana's reign, the Great Detective returns.\nSilvernia stands between splendor and decay, in a place where reality and fantasy blur.\nMove between its various circles, investigate clues, draw your own conclusions, and face the dangers that await.\nDiscover the origin of the bullet that changed everything\nand decide your fate and that of those around you.\n\nWelcome back, Detective.",
+    "es": "Silver Palace es un RPG de acción y aventura de mundo abierto centrado en misterios detectivescos.\nInvestiga casos desconcertantes, forja vínculos y escribe tu propia historia.\n\nEn el tercer año del reinado de la reina Feliana, el Gran Detective regresa.\nSilvernia se encuentra entre el esplendor y la decadencia, en un lugar donde la realidad y la fantasía se confunden.\nMuévete entre sus distintos círculos, investiga pistas, saca tus propias conclusiones y enfréntate a los peligros.\nDescubre el origen de la bala que lo cambió todo\ny decide tu destino y el de quienes te rodean.\n\nTe damos la bienvenida de nuevo, Detective."
+  },  
+  "tags": [
+    "role-playing",
+    "rpg"
+  ],
+  "media": {
+    "logo": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/silver-palace/logo.avif",
+    "poster": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/main/games/silver-palace/poster.avif",
+    "store": {
+      "provider": "google-play",
+      "id": "com.elementagames.silverpalace.google"
+    }
+  },
+  "library": {
+    "folder_name": "Silver Palace"
+  },
+  "source": {
+    "vendor": "elementa",
+    "biz": "silverpalace_global",
+    "manifest": "https://raw.githubusercontent.com/FragolaTeam/game-manifests/manifests/silverpalace_global.json"
+  },
+  "install": {
+    "executables": [
+      "SilverPalaceClient.exe"
+    ],
+    "executable_subdirs": [],
+    "discovery_hints": [
+      "silverpalace",
+      "silver palace"
+    ]
+  },
+  "launch": {
+    "compat_config": "noxalia",
+    "steam_game_id": "0",
+    "launcher_ticket": {
+      "protocol": "shared-memory",
+      "executable": "SilverPalace/Binaries/Win64/SilverPalaceClient-Win64-Shipping.exe",
+      "drive": "g",
+      "mapping_prefix": "SilverPalace_",
+      "mapping_size": 2048,
+      "cipher": {
+        "algorithm": "aes-cbc",
+        "key": "vs0U9Jo1Iz3TpEfnTORHm7Eh",
+        "iv": "1aORFg5tC2AT5MBM"
+      },
+      "args": [
+        "-Key={key}",
+        "-ClickId="
+      ],
+      "payload": {
+        "account": "",
+        "env": "official_global_release",
+        "InstallDir": "{game_dir}\\SDKGamedata\\Paks",
+        "SubPlatform": "",
+        "Ticket": "|||{datetime}|{cipher_key_base64}",
+        "Timestamp": "{timestamp}",
+        "TrackId": "",
+        "DeviceUDID": "{device_id}"
+      }
+    }
+  },
+  "features": {},
+  "settings": {
+    "overrides": {},
+    "options": [
+      {
+        "id": "graphics_api",
+        "kind": "choice",
+        "group": "graphics",
+        "default": "dx12",
+        "report": true,
+        "label": {
+          "en": "Graphics API",
+          "es": "API gráfica"
+        },
+        "description": {
+          "en": "DirectX 12 is the game's default; switch to DirectX 11 if you have rendering problems or crashes",
+          "es": "DirectX 12 es la opción por defecto del juego; cambia a DirectX 11 si tienes problemas de renderizado o cierres inesperados"
+        },
+        "choices": [
+          {
+            "value": "dx12",
+            "label": {
+              "en": "DirectX 12 (default)",
+              "es": "DirectX 12 (por defecto)"
+            },
+            "launch_args": [
+              "-dx12"
+            ]
+          },
+          {
+            "value": "dx11",
+            "label": {
+              "en": "DirectX 11",
+              "es": "DirectX 11"
+            },
+            "launch_args": [
+              "-dx11"
+            ]
+          }
+        ],
+        "constraints": [
+          {
+            "when": {
+              "option": "graphics_api",
+              "equals": "dx12"
+            },
+            "disable": "dxvk_hud",
+            "hint": {
+              "en": "This option is only available with DirectX 11. For DirectX 12, you can use MangoHud as an alternative.",
+              "es": "Esta opción solo está disponible con DirectX 11. Para DirectX 12 puedes usar MangoHud como alternativa."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

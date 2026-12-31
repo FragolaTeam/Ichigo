@@ -44,6 +44,8 @@ preferences-pause-on-launch-subtitle = Pausa las descargas en curso al iniciar u
 preferences-runners = Runners
 preferences-runners-description = Elige cómo guarda el launcher los runners y sus prefixes. Un prefix es la carpeta donde Wine guarda el entorno de Windows del juego.
 preferences-screenshots = Capturas de pantalla
+preferences-screenshots-enabled-title = Hacer capturas con una tecla
+preferences-screenshots-enabled-subtitle = Mientras juegas, al pulsar la tecla de captura se guarda una imagen del juego.
 preferences-screenshots-folder-title = Carpeta de capturas
 preferences-screenshots-folder-subtitle = Cada juego tiene su propia carpeta dentro. Las carpetas se crean al hacer la primera captura. Déjalo vacío para usar la predeterminada.
 preferences-screenshots-folder-relative = Escribe una ruta completa, que empiece por /. Mientras tanto se usa la carpeta predeterminada.
@@ -205,6 +207,7 @@ settings-gamescope-title = Gamescope
 settings-gamescope-subtitle = Ejecuta el juego dentro de gamescope
 settings-gamescope-missing-sandbox = No disponible dentro del sandbox de Flatpak. Instala la extensión (flatpak install flathub org.freedesktop.Platform.VulkanLayer.gamescope)
 mangohud-missing-sandbox = MangoHud está en el prefijo de comando pero no está disponible dentro del sandbox de Flatpak. Instala la extensión (flatpak install flathub org.freedesktop.Platform.VulkanLayer.MangoHud) o quítalo del prefijo de comando
+launch-ticket-program-missing = Falta el archivo del juego "{ $file }", así que no se puede iniciar. Repara o actualiza el juego y vuelve a intentarlo
 launch-prefix-program-missing = El prefijo de comando empieza por "{ $program }", pero ese programa no se encontró donde se ejecuta el juego. Revisa el nombre, instálalo o quítalo del prefijo de comando
 settings-gamescope-configure = Ajustes de gamescope
 settings-wayland-title = Usar Wayland en lugar de XWayland
@@ -278,7 +281,7 @@ settings-env-remove = Eliminar variable
 ## status
 status-fetching-manifest = Obteniendo el manifiesto del juego…
 status-fetching-repair-manifest = Obteniendo el manifiesto de reparación…
-status-fetching-preload-manifest = Obteniendo la predescarga de HoYoverse…
+status-fetching-preload-manifest = Obteniendo la predescarga…
 status-installing = Instalando { $name } ({ $current }/{ $total })
 status-downloading = Descargando { $name } ({ $current }/{ $total })
 status-patching = Aplicando parches de { $name } ({ $current }/{ $total })
@@ -333,7 +336,7 @@ settings-wrapper-subtitle = Programa que envuelve todo el lanzamiento, como mang
 settings-wrapper-placeholder = p. ej. mangohud
 settings-dedicated-gpu-title = Usar la GPU dedicada
 settings-dedicated-gpu-subtitle = Pide a los portátiles con gráficos híbridos (NVIDIA Optimus, AMD) que rendericen el juego en la GPU dedicada
-# Exportar el historial de deseos (Genshin Impact, Honkai: Star Rail, Zenless Zone Zero)
+# Exportar el historial de deseos (juegos con la capacidad wish_history)
 settings-wishes-group = Historial de deseos
 settings-wishes-description = Los trackers de deseos importan tus tiradas desde un enlace que el juego solo crea después de abrir el { $screen } dentro del juego. Ábrelo primero, espera a que carguen los registros y pulsa Exportar.
 settings-wishes-title = Exportar enlace del historial de deseos

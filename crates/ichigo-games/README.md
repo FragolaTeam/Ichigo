@@ -8,7 +8,8 @@ The game registry (filled from the game portal at runtime) and the per-game libr
 - `portal_source`: updates the portal's files on disk (asking for a file only when the catalog's `revisions` say it changed), keeps the last good copy, assembles a registry snapshot with per-game error isolation (`init`, `refresh`, `status`, `revision_of`).
 - `http_cache`: the one way portal files and manifests are fetched: a current copy costs no request, `ETag` revalidation, one request at a time, `429` obeyed through `ichigo_core::net_policy`, a body validated before it replaces the copy.
 - `manifest`: the download manifests (`<biz>.json`) shared by the artwork, the update checks and the installs (`game_manifest`, `Freshness`).
-- `catalog`: the registry the rest of the launcher reads (`games()`, `by_id`, `GameCatalogEntry`, `GameSource`). Empty until the portal has been read; names no game.
+- `catalog`: the registry the rest of the launcher reads (`games()`, `by_id`, `GameCatalogEntry`). Empty until the portal has been read; names no game.
+- `ticket`: the `launch.launcher_ticket` block (`TicketSpec`) declared by a game's manifest.
 - `options`: what the manifest-declared options mean for a game: effective values, launch arguments, disabled settings, report lines.
 - `fixtures` (tests / feature `test-fixtures`): a registry built from copies of real manifests in `fixtures/`.
 - `environment`: reads environment variables out of pasted text (`parse_assignments`): `A=1 B=2;C=3 %command%` gives three pairs, anything that is not a list of assignments gives `None`. The rules are in the module doc.

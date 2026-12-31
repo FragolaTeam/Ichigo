@@ -19,7 +19,8 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
-use ichigo_core::screenshot::{self, ShortcutEvent, ShortcutPhase};
+use ichigo_core::screenshot::{self, ShortcutChange, ShortcutEvent, ShortcutPhase};
+use ichigo_core::settings::Preferences;
 use ichigo_launcher::{GameLauncher, LocationCheck, Purpose};
 use ichigo_locale::fl;
 
@@ -38,28 +39,18 @@ fn service() -> Rc<Service> {
     SERVICE.with(Rc::clone)
 }
 
-/// Registers the screenshot key with the desktop if that has not been tried yet. Called when a
-/// game starts: a launcher that never starts a game never asks the desktop for anything.
+/// A game is starting: registers the screenshot key with the desktop if the preferences want it
+/// and that has not been tried yet.
 pub(crate) fn ensure_started() {
-    let service = service();
-    let idle = service.inner.borrow().phase == ShortcutPhase::Idle;
-    if idle {
-        service.register(ichigo_core::settings::load_preferences().screenshot_trigger);
-    }
+    let preferences = ichigo_core::settings::load_preferences();
+    service().apply(&preferences, true);
 }
 
-/// The preferences were saved: when the key changed and the shortcut was already registered,
-/// registers the new one. (The desktop may keep the key the user assigned there before; the
-/// status line shows the real one.)
-pub(crate) fn preferences_saved(trigger: &str) {
-    let service = service();
-    let changed = {
-        let inner = service.inner.borrow();
-        inner.phase != ShortcutPhase::Idle && inner.registered_trigger.as_deref() != Some(trigger)
-    };
-    if changed {
-        service.register(trigger.to_string());
-    }
+/// The preferences were saved: registers a changed key, or releases the shortcut when screenshots
+/// were turned off. Turning them on while a game runs registers it at once. (The desktop may keep
+/// the key the user assigned there before; the status line shows the real one.)
+pub(crate) fn preferences_saved(preferences: &Preferences) {
+    service().apply(preferences, GameLauncher::last_launched().is_some());
 }
 
 /// A line for the preferences about what the desktop says of the key, when it says anything.
@@ -102,6 +93,37 @@ impl Service {
 
     fn is_current(&self, generation: u64) -> bool {
         self.inner.borrow().generation == generation
+    }
+
+    /// Performs what `screenshot::shortcut_change` decides.
+    fn apply(self: &Rc<Self>, preferences: &Preferences, game_running: bool) {
+        let change = {
+            let inner = self.inner.borrow();
+            screenshot::shortcut_change(
+                &inner.phase,
+                inner.registered_trigger.as_deref(),
+                preferences.screenshot_enabled,
+                &preferences.screenshot_trigger,
+                game_running,
+            )
+        };
+        match change {
+            ShortcutChange::Register => self.register(preferences.screenshot_trigger.clone()),
+            ShortcutChange::Stop => self.stop(),
+            ShortcutChange::Keep => {}
+        }
+    }
+
+    /// Releases the shortcut. The new generation drops the answer of a registration in flight.
+    fn stop(&self) {
+        self.close_session();
+        {
+            let mut inner = self.inner.borrow_mut();
+            inner.generation += 1;
+            inner.registered_trigger = None;
+        }
+        self.advance(&ShortcutEvent::Stop);
+        tracing::info!("[screenshot] shortcut released");
     }
 
     fn register(self: &Rc<Self>, trigger: String) {

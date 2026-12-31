@@ -1,7 +1,6 @@
 //! Finds the link of a game's in-game wish history.
 //!
-//! Genshin Impact, Honkai: Star Rail and Zenless Zone Zero show their history in an embedded web
-//! page. The page is requested with a temporary `authkey`, and the browser keeps the request in
+//! Games with the `wish_history` capability show their history in an embedded web page. The page is requested with a temporary `authkey`, and the browser keeps the request in
 //! its cache: `<Game>_Data/webCaches/<version>/Cache/Cache_Data/data_2`. Wish trackers import
 //! from that link, so reading it back from the cache is all that "export" has to do. This is
 //! what an-anime-game-launcher, the-honkers-railway-launcher and sleepy-launcher do as well.
@@ -137,7 +136,7 @@ const MIN_AUTHKEY_LEN: usize = 16;
 /// that cannot be part of one. A link counts when it carries an `authkey` and the game's
 /// `game_biz`, and mentions gacha (the history page `.../e2019…gacha-v3/index.html` or the API
 /// `.../getGachaLog`). Matching on that, and not on the id of the event page, is what keeps it
-/// working when HoYoverse renames the page. The history page is preferred over the API call.
+/// working when the publisher renames the page. The history page is preferred over the API call.
 /// The page link gets the `#/log` that makes it open the history list.
 pub fn extract_link(data: &[u8], biz_prefix: &str) -> Option<String> {
     const SCHEME: &[u8] = b"https://";

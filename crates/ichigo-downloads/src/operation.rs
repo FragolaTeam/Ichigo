@@ -6,8 +6,8 @@
 //! metadata) lives here once.
 
 use anyhow::{bail, Context, Result};
-use ichigo_installer::kuro::{KuroInstaller, KuroJob};
-use ichigo_installer::sophon::{SophonInstaller, SophonJob};
+use ichigo_installer::chunked::{ChunkedInstaller, ChunkedJob};
+use ichigo_installer::indexed::{IndexedInstaller, IndexedJob};
 use ichigo_installer::{CancelToken, Http, InstallError, JobContext, Phase};
 use std::fmt;
 use std::future::Future;
@@ -191,13 +191,13 @@ pub(super) fn run(
     let backend_label = if plan
         .jobs
         .iter()
-        .any(|job| job.protocol == DownloadProtocol::Ldiff)
+        .any(|job| job.protocol == DownloadProtocol::Delta)
     {
-        "Sophon + LDiff"
+        "Chunked + LDiff"
     } else {
         match plan.backend {
-            Backend::Sophon => "Sophon",
-            Backend::Kuro => "Kuro",
+            Backend::Chunked => "Chunked",
+            Backend::Indexed => "Indexed",
         }
     };
     details::record_plan(game.id, &plan.version, backend_label, plan.jobs.len());
@@ -214,7 +214,7 @@ pub(super) fn run(
     if kind == OperationKind::Preload {
         // A "complete" marker left by an earlier pre-download (another version, or one that is
         // being redone) must not survive while this one is incomplete.
-        ichigo_installer::ldiff::begin_preload(destination, &plan.version)
+        ichigo_installer::preload::begin_preload(destination, &plan.version)
             .map_err(|error| anyhow::anyhow!(error))?;
     }
 
@@ -229,8 +229,8 @@ pub(super) fn run(
     // fetching more content. A later job failing can therefore never undo or invalidate the work
     // of an earlier one (the game stays patched when only a voice pack needs its fallback).
     //
-    // The only operation that downloads without patching is the HoYoverse pre-download. The update
-    // that follows it finds every LDiff job already in the cache (`ldiff_job_is_cached`), so it
+    // The only operation that downloads without patching is the pre-download. The update
+    // that follows it finds every LDiff job already in the cache (`delta_job_is_cached`), so it
     // skips the downloads and applies the patches straight away.
     for (index, job) in plan.jobs.iter().enumerate() {
         ensure_not_cancelled(kind, cancel)?;
@@ -242,8 +242,8 @@ pub(super) fn run(
             job.label
         );
         let patches_here =
-            kind == OperationKind::Install && job.protocol == DownloadProtocol::Ldiff;
-        let already_downloaded = patches_here && ldiff_job_is_cached(destination, job);
+            kind == OperationKind::Install && job.protocol == DownloadProtocol::Delta;
+        let already_downloaded = patches_here && delta_job_is_cached(destination, job);
         if already_downloaded {
             info!(
                 "[install] {}: patches already downloaded (pre-download), applying them without downloading",
@@ -273,10 +273,10 @@ pub(super) fn run(
                 ensure_not_cancelled(kind, cancel)?;
                 if patches_here {
                     tracing::warn!(
-                        "[install] LDiff download failed for {}; using the full Sophon route",
+                        "[install] LDiff download failed for {}; using the full download route",
                         job.label
                     );
-                    let recovery = LdiffRecovery {
+                    let recovery = DeltaRecovery {
                         game,
                         destination,
                         voices: &voices,
@@ -302,7 +302,7 @@ pub(super) fn run(
         if patches_here {
             ensure_not_cancelled(kind, cancel)?;
             send_status(game.id, sender, patch_status(job, current, total_jobs));
-            match apply_ldiff_job(&runtime, game.id, cancel, sender, destination, job) {
+            match apply_delta_job(&runtime, game.id, cancel, sender, destination, job) {
                 Ok(applied) => {
                     info!("[install] {}: applied {applied} LDiff patch(es)", job.label);
                 }
@@ -313,10 +313,10 @@ pub(super) fn run(
                         return Err(Cancelled(kind).into());
                     }
                     tracing::warn!(
-                        "[install] LDiff application failed for {} ({error:#}); using the full Sophon route",
+                        "[install] LDiff application failed for {} ({error:#}); using the full download route",
                         job.label
                     );
-                    let recovery = LdiffRecovery {
+                    let recovery = DeltaRecovery {
                         game,
                         destination,
                         voices: &voices,
@@ -337,18 +337,18 @@ pub(super) fn run(
     if kind != OperationKind::Preload {
         // Every job succeeded: clear leftover backend journals and stale temporary files.
         ichigo_installer::game::clear_staging(destination)?;
-        // Whatever route the update took (LDiff, Sophon, fallback), the cached pre-download
+        // Whatever route the update took (LDiff, chunked download, fallback), the cached pre-download
         // belongs to a version that is now installed or superseded. Leaving it would hide the
         // button of the next pre-download. A repair keeps the installed version, so it keeps it.
         if kind == OperationKind::Install {
-            ichigo_installer::ldiff::clear_preload_cache(destination)
+            ichigo_installer::preload::clear_preload_cache(destination)
                 .map_err(|error| anyhow::anyhow!(error))?;
         }
         // Only reached when every job succeeded; a failure here keeps the in-progress marker.
         write_install_metadata(game, destination, &plan.version)?;
     }
     if kind == OperationKind::Preload {
-        ichigo_installer::ldiff::mark_preload_complete(destination, &plan.version)
+        ichigo_installer::preload::mark_preload_complete(destination, &plan.version)
             .map_err(|error| anyhow::anyhow!(error))?;
     }
     Ok(())
@@ -361,9 +361,9 @@ fn voice_code(job: &DownloadJob) -> Option<&str> {
 
 /// Whether the patches of an LDiff job are already on disk, typically because the game was
 /// pre-downloaded. Answered locally: nothing is requested from the network.
-fn ldiff_job_is_cached(destination: &Path, job: &DownloadJob) -> bool {
+fn delta_job_is_cached(destination: &Path, job: &DownloadJob) -> bool {
     job.from_version.as_deref().is_some_and(|from_version| {
-        ichigo_installer::ldiff::is_cached_for_url(destination, &job.manifest, from_version)
+        ichigo_installer::delta::is_cached_for_url(destination, &job.manifest, from_version)
     })
 }
 
@@ -372,14 +372,14 @@ fn ldiff_job_is_cached(destination: &Path, job: &DownloadJob) -> bool {
 enum Recovered {
     /// Only that voice pack was redone through its full manifest; later jobs still have to run.
     VoicePack,
-    /// The whole plan was redone through the full Sophon manifests; nothing is left to run.
+    /// The whole plan was redone through the full chunk manifests; nothing is left to run.
     WholePlan,
 }
 
-/// What a failed LDiff job (its download or its patching) needs to fall back on the full Sophon
+/// What a failed LDiff job (its download or its patching) needs to fall back on the full chunked
 /// route. A voice pack falls back on its own, so the game keeps whatever was already patched; a
-/// failure of the game's own LDiff redoes everything (voice packs included) through Sophon.
-struct LdiffRecovery<'a> {
+/// failure of the game's own LDiff redoes everything (voice packs included) in full.
+struct DeltaRecovery<'a> {
     game: &'a GameCatalogEntry,
     destination: &'a Path,
     voices: &'a [String],
@@ -392,11 +392,11 @@ struct LdiffRecovery<'a> {
     total: u64,
 }
 
-impl LdiffRecovery<'_> {
+impl DeltaRecovery<'_> {
     fn run(&self, job: &DownloadJob) -> Result<Recovered> {
         match voice_code(job) {
             Some(code) => {
-                run_voice_sophon_fallback(
+                run_voice_full_fallback(
                     self.game,
                     self.destination,
                     code,
@@ -409,7 +409,7 @@ impl LdiffRecovery<'_> {
                 Ok(Recovered::VoicePack)
             }
             None => {
-                run_sophon_fallback(
+                run_full_fallback(
                     self.game,
                     self.destination,
                     self.voices,
@@ -426,7 +426,7 @@ impl LdiffRecovery<'_> {
 
 /// Apply one downloaded LDiff job from the cache (a download of this same operation, or an earlier
 /// pre-download). Any failure is an `Err` so the caller can pick the matching fallback.
-fn apply_ldiff_job(
+fn apply_delta_job(
     runtime: &JobRuntime,
     game_id: &str,
     cancel: &Arc<AtomicBool>,
@@ -464,7 +464,7 @@ fn apply_ldiff_job(
     let manifest_url = job.manifest.clone();
     let apply_ctx = ctx.clone();
     let result = run_blocking(runtime, move || {
-        ichigo_installer::ldiff::apply_cached_manifest_for_url_with(
+        ichigo_installer::delta::apply_cached_manifest_for_url_with(
             &destination_owned,
             &manifest_url,
             &from_version,
@@ -477,10 +477,10 @@ fn apply_ldiff_job(
     result?.map_err(anyhow::Error::new)
 }
 
-/// Download one voice pack through its full Sophon manifest. Sophon verifies what is already on
+/// Download one voice pack through its full chunk manifest. The chunk installer verifies what is already on
 /// disk and only fetches missing chunks, so this never redownloads an installed voice pack.
 #[allow(clippy::too_many_arguments)]
-fn run_voice_sophon_fallback(
+fn run_voice_full_fallback(
     game: &GameCatalogEntry,
     destination: &Path,
     code: &str,
@@ -495,8 +495,8 @@ fn run_voice_sophon_fallback(
     let job = full
         .jobs
         .iter()
-        .find(|job| voice_code(job) == Some(code) && job.protocol == DownloadProtocol::Sophon)
-        .ok_or_else(|| anyhow::anyhow!("no full Sophon manifest for the {code} voice pack"))?;
+        .find(|job| voice_code(job) == Some(code) && job.protocol == DownloadProtocol::Full)
+        .ok_or_else(|| anyhow::anyhow!("no full manifest for the {code} voice pack"))?;
     let (current, total) = position;
     // Same position as the LDiff job it replaces, so the details keep naming the right job.
     details::record_job(game.id, current as u32, total as u32, &job.label);
@@ -517,15 +517,15 @@ fn run_voice_sophon_fallback(
     ));
     if !ok {
         ensure_not_cancelled(OperationKind::Install, cancel)?;
-        bail!("full Sophon fallback failed for {}", job.label);
+        bail!("full fallback failed for {}", job.label);
     }
     Ok(())
 }
 
-/// Run the regular full Sophon plan when an incremental LDiff route cannot be downloaded
-/// or applied. Sophon verifies existing files/chunks, so this is safe even if some LDiff
+/// Run the regular full chunked plan when an incremental LDiff route cannot be downloaded
+/// or applied. The chunk installer verifies existing files/chunks, so this is safe even if some LDiff
 /// files were already patched before a later patch failed.
-fn run_sophon_fallback(
+fn run_full_fallback(
     game: &GameCatalogEntry,
     destination: &Path,
     voices: &[String],
@@ -534,22 +534,22 @@ fn run_sophon_fallback(
     runtime: &JobRuntime,
     http: &Http,
 ) -> Result<()> {
-    let fallback = sources::resolve(game, voices).context("resolving full Sophon fallback")?;
+    let fallback = sources::resolve(game, voices).context("resolving the full fallback")?;
     if fallback
         .jobs
         .iter()
-        .any(|job| job.protocol != DownloadProtocol::Sophon)
+        .any(|job| job.protocol != DownloadProtocol::Full)
     {
-        bail!("full fallback unexpectedly contains a non-Sophon job");
+        bail!("full fallback unexpectedly contains a delta job");
     }
     info!(
-        "[install] using full Sophon fallback: {} job(s)",
+        "[install] using full fallback: {} job(s)",
         fallback.jobs.len()
     );
     details::record_plan(
         game.id,
         &fallback.version,
-        "Sophon fallback",
+        "Full fallback",
         fallback.jobs.len(),
     );
     for (index, job) in fallback.jobs.iter().enumerate() {
@@ -582,10 +582,10 @@ fn run_sophon_fallback(
         ));
         if !ok {
             ensure_not_cancelled(OperationKind::Install, cancel)?;
-            bail!("full Sophon fallback failed for {}", job.label);
+            bail!("full fallback failed for {}", job.label);
         }
     }
-    ichigo_installer::ldiff::clear_preload_cache(destination)
+    ichigo_installer::preload::clear_preload_cache(destination)
         .map_err(|error| anyhow::anyhow!(error))?;
     Ok(())
 }
@@ -692,8 +692,8 @@ async fn run_job(
     critical: Arc<AtomicBool>,
     http: &Http,
 ) -> bool {
-    if job.protocol == DownloadProtocol::Ldiff {
-        return run_ldiff_job(
+    if job.protocol == DownloadProtocol::Delta {
+        return run_delta_job(
             kind,
             game_id,
             job,
@@ -706,8 +706,8 @@ async fn run_job(
         .await;
     }
     match plan.backend {
-        Backend::Sophon => {
-            run_sophon_job(
+        Backend::Chunked => {
+            run_chunked_job(
                 kind,
                 game_id,
                 job,
@@ -719,8 +719,8 @@ async fn run_job(
             )
             .await
         }
-        Backend::Kuro => {
-            run_kuro_job(
+        Backend::Indexed => {
+            run_indexed_job(
                 kind,
                 game_id,
                 job,
@@ -783,7 +783,7 @@ fn job_context(
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn run_kuro_job(
+async fn run_indexed_job(
     kind: OperationKind,
     game_id: &str,
     job: &DownloadJob,
@@ -794,16 +794,16 @@ async fn run_kuro_job(
     http: &Http,
 ) -> bool {
     let ctx = job_context(game_id, cancel, sender, critical);
-    let kuro_job = KuroJob {
+    let indexed_job = IndexedJob {
         index_url: job.manifest.clone(),
         base_url: job.base_url.clone(),
     };
-    let installer = KuroInstaller::new(http.clone());
+    let installer = IndexedInstaller::new(http.clone());
     let result = match kind {
-        OperationKind::Install => installer.install(destination, &kuro_job, &ctx).await,
-        OperationKind::Repair => installer.repair(destination, &kuro_job, &ctx).await,
+        OperationKind::Install => installer.install(destination, &indexed_job, &ctx).await,
+        OperationKind::Repair => installer.repair(destination, &indexed_job, &ctx).await,
         OperationKind::Preload => {
-            tracing::warn!("[preload] Kuro pre-download is not implemented");
+            tracing::warn!("[preload] file-index games have no pre-download");
             return false;
         }
     };
@@ -830,7 +830,7 @@ async fn run_kuro_job(
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn run_ldiff_job(
+async fn run_delta_job(
     kind: OperationKind,
     game_id: &str,
     job: &DownloadJob,
@@ -857,7 +857,7 @@ async fn run_ldiff_job(
         return false;
     };
     let ctx = job_context(game_id, cancel, sender, critical);
-    match ichigo_installer::ldiff::preload_manifest(
+    match ichigo_installer::delta::preload_manifest(
         http,
         &job.manifest,
         &job.base_url,
@@ -891,7 +891,7 @@ async fn run_ldiff_job(
 }
 
 /// Stable per-job name for the stored manifest / journal: `game`, or the voice-pack language.
-fn sophon_slot(job: &DownloadJob) -> String {
+fn chunk_slot(job: &DownloadJob) -> String {
     match job.label.strip_suffix(" voice pack") {
         Some(language) => language.to_owned(),
         None => "game".to_owned(),
@@ -910,7 +910,7 @@ fn ui_phase(phase: Phase) -> UiPhase {
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn run_sophon_job(
+async fn run_chunked_job(
     kind: OperationKind,
     game_id: &str,
     job: &DownloadJob,
@@ -921,16 +921,16 @@ async fn run_sophon_job(
     http: &Http,
 ) -> bool {
     let ctx = job_context(game_id, cancel, sender, critical);
-    let sophon_job = SophonJob {
-        slot: sophon_slot(job),
+    let chunked_job = ChunkedJob {
+        slot: chunk_slot(job),
         manifest_url: job.manifest.clone(),
         chunk_base: job.base_url.clone(),
     };
-    let installer = SophonInstaller::new(http.clone());
+    let installer = ChunkedInstaller::new(http.clone());
     let result = match kind {
-        OperationKind::Install => installer.install(destination, &sophon_job, &ctx).await,
-        OperationKind::Repair => installer.repair(destination, &sophon_job, &ctx).await,
-        OperationKind::Preload => installer.preload(destination, &sophon_job, &ctx).await,
+        OperationKind::Install => installer.install(destination, &chunked_job, &ctx).await,
+        OperationKind::Repair => installer.repair(destination, &chunked_job, &ctx).await,
+        OperationKind::Preload => installer.preload(destination, &chunked_job, &ctx).await,
     };
     match result {
         Ok(outcome) => {
@@ -1012,8 +1012,8 @@ mod status_tests {
 
     #[test]
     fn an_update_names_the_download_and_the_patch_of_each_job_with_the_same_position() {
-        let game = job("game data", DownloadProtocol::Ldiff);
-        let voice = job("ja-jp voice pack", DownloadProtocol::Ldiff);
+        let game = job("game data", DownloadProtocol::Delta);
+        let voice = job("ja-jp voice pack", DownloadProtocol::Delta);
 
         let downloading = OperationKind::Install.job_status(true, &game, 1, 2);
         let patching = patch_status(&game, 1, 2);
@@ -1031,7 +1031,7 @@ mod status_tests {
 
     #[test]
     fn a_fresh_install_keeps_its_own_wording() {
-        let game = job("game data", DownloadProtocol::Sophon);
+        let game = job("game data", DownloadProtocol::Full);
         assert_ne!(
             OperationKind::Install.job_status(false, &game, 1, 1),
             OperationKind::Install.job_status(true, &game, 1, 1)
@@ -1041,9 +1041,9 @@ mod status_tests {
     #[test]
     fn ldiff_jobs_without_a_cache_are_not_reported_as_downloaded() {
         let dir = tempfile::tempdir().unwrap();
-        let mut game = job("game data", DownloadProtocol::Ldiff);
-        assert!(!ldiff_job_is_cached(dir.path(), &game));
+        let mut game = job("game data", DownloadProtocol::Delta);
+        assert!(!delta_job_is_cached(dir.path(), &game));
         game.from_version = None;
-        assert!(!ldiff_job_is_cached(dir.path(), &game));
+        assert!(!delta_job_is_cached(dir.path(), &game));
     }
 }

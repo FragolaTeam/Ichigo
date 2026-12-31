@@ -17,6 +17,8 @@ Checks (each one prints its own failures; exit status 1 if any fails):
                  manifests appears as a string literal in non-test Rust code, the i18n files hold
                  no per-game text (`catalog-*`, `tag-*`, `voice-pack-*`), and the fixture copy of
                  the portal (crates/ichigo-games/fixtures) is complete and consistent
+  vendor-neutral no publisher or engine name (hoyo, mihoyo, kuro, elementa, sophon, krsdk) in
+                 non-test Rust code or the i18n files: behaviour follows manifest capabilities
   doc-links      every relative link in AGENTS.md, docs/*.md and the READMEs points to a file that
                  exists, and every `#anchor` into a Markdown file matches one of its headings
   gtk-free       only ichigo-media and ichigo-ui may depend on or import GTK, libadwaita or WebKit
@@ -244,6 +246,26 @@ def check_game_catalog() -> list[str]:
     return problems
 
 
+VENDOR_NAMES = re.compile(r"(?i)hoyo|mihoyo|(?<![a-z])kuro(?![a-z])|elementa(?![a-z])|sophon|krsdk")
+
+
+def check_vendor_neutral() -> list[str]:
+    files = [(path, non_test_lines(path)) for path in rust_files()]
+    for path in sorted((ROOT / "crates/ichigo-locale/i18n").rglob("*.ftl")):
+        files.append((path, enumerate(path.read_text(encoding="utf8").splitlines(), 1)))
+    problems = []
+    for path, lines in files:
+        if path.name == "fixtures.rs" and "ichigo-games" in path.parts:
+            continue
+        for number, line in lines:
+            if VENDOR_NAMES.search(line):
+                problems.append(
+                    f"{path.relative_to(ROOT)}:{number}: names a vendor; declare a capability "
+                    "in the game manifest instead"
+                )
+    return problems
+
+
 def heading_anchors(text: str) -> set[str]:
     anchors = set()
     for heading in re.findall(r"^#{1,6}\s+(.+?)\s*$", text, re.M):
@@ -442,6 +464,7 @@ CHECKS = {
     "global-state": check_global_state,
     "crate-deps": check_crate_deps,
     "game-catalog": check_game_catalog,
+    "vendor-neutral": check_vendor_neutral,
     "doc-links": check_doc_links,
     "gtk-free": check_gtk_free,
     "workspace-deps": check_workspace_deps,

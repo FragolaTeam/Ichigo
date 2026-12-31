@@ -343,11 +343,11 @@ impl GameLauncher {
         };
 
         let text = std::str::from_utf8(&data)
-            .context("Hoyo graphics registry value is not UTF-8")?
+            .context("graphics registry value is not UTF-8")?
             .trim_start_matches('\u{feff}')
             .trim_end_matches('\0');
         let mut json: serde_json::Value =
-            serde_json::from_str(text).context("Hoyo graphics registry value is not valid JSON")?;
+            serde_json::from_str(text).context("graphics registry value is not valid JSON")?;
 
         let mut changed = false;
         for field in fields {
@@ -365,7 +365,7 @@ impl GameLauncher {
             return Ok(false);
         }
 
-        data = serde_json::to_vec(&json).context("serializing Hoyo graphics registry value")?;
+        data = serde_json::to_vec(&json).context("serializing graphics registry value")?;
         Self::set_reg_binary(proton, key, &value_name, &data, env, cwd)?;
         info!(
             "[fps-unlock] prepared {} registry FPS={} in {}",
@@ -408,7 +408,7 @@ impl GameLauncher {
         };
 
         let game_dir = Self::unlocker_game_dir(game, executable, &settings.path);
-        // Only Genshin Impact reads the delays; the other games get the defaults, which they ignore.
+        // Only games with `uses_delays` read them; the others get the defaults, which they ignore.
         let uses_delays = game.fps_unlock().is_some_and(|support| support.uses_delays);
         let (refresh_delay, init_delay) = if uses_delays {
             (settings.fps_interval_ms, settings.fps_init_delay_ms)
