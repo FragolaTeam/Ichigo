@@ -14,10 +14,11 @@ needs that runtime's libraries. Ichigo stays supported only as a Flatpak.
 
 ## Build the tree locally
 
-Needs Flatpak, flatpak-builder, `zstd`, the runtime, SDK and Rust extension (flatpak-builder
+Needs Flatpak, flatpak-builder, `zstd`, PyYAML, the runtime, SDK and Rust extension (flatpak-builder
 installs them with `--install-deps-from`), and the submodule (`git submodule update --init`).
 
 ```sh
+python3 build-aux/flatpark/parity.py check
 flatpak-builder --user --install-deps-from=flathub --force-clean --default-branch=stable \
   build-dir build-aux/flatpak/io.github.FragolaTeam.Ichigo.release.json
 build-aux/make-install-tree.sh build-dir/files dist
@@ -81,30 +82,33 @@ release manifest and FlatPark's manifest before FlatPark takes the release (see 
 
 ## One configuration for every build
 
-`build-aux/flatpark/io.github.FragolaTeam.Ichigo/` mirrors the recipe merged in FlatPark and is the
-**source of truth** for how Ichigo runs: runtime, SDK, command, `finish-args` and `add-extensions`.
-The release manifest and the GNOME Builder manifest copy those keys. Do not edit them there.
+This repository is the reference. `build-aux/flatpark/io.github.FragolaTeam.Ichigo/` is the
+FlatPark recipe and declares how Ichigo runs: runtime, SDK, command, `finish-args` and
+`add-extensions`. The release manifest and the GNOME Builder manifest copy those keys. Do not edit
+them there.
 
-| Command | Checks | Runs in |
-| --- | --- | --- |
-| `build-aux/flatpark/parity.py check` | manifests and `data/` match the mirror | `check.sh`, CI |
-| `build-aux/flatpark/parity.py remote <flatpark-checkout>` | the mirror matches what FlatPark publishes | release, weekly |
+`build-aux/flatpark/parity.py check` reads only files of this repository and fails when:
 
-To change a permission or anything else in the sandbox:
+- a manifest differs from the recipe in one of those keys (lists are compared in order),
+- `data/io.github.FragolaTeam.Ichigo.metainfo.xml.in` and the `metainfo.xml` of the recipe are not
+  byte identical, `<releases>` included,
+- the D-Bus service of `data/` and of the recipe differ.
 
-1. Edit the mirror, run `build-aux/flatpark/parity.py sync`, and update [PERMISSIONS.md](PERMISSIONS.md).
+It runs in `check.sh`, in CI (through `test-packaging.py`), in the release workflow of every tag,
+and in `make-install-tree.sh`, so a package built by hand passes it too.
+
+It does **not** read `flatpark/flatpark`: nothing reports that the published copy differs from
+this one. To change a permission or the AppStream:
+
+1. Edit the recipe, run `build-aux/flatpark/parity.py sync`, and update
+   [PERMISSIONS.md](PERMISSIONS.md). For the AppStream, edit the file in `data/` and copy it over
+   the recipe's `metainfo.xml`.
 2. Open the same change in `flatpark/flatpark`, leaving its `extra-data` pin as it is.
-3. Release after FlatPark merges it. Until then the release workflow refuses to build.
 
-If FlatPark changes its copy first, copy the change into the mirror and run `sync`.
+A new version therefore needs its `<release>` entry in both AppStream files.
 
-A runtime upgrade is the exception: FlatPark can only take it once a release built for the new
-runtime exists. Run the release workflow by hand with `allow_flatpark_drift`, then open the
-FlatPark change.
-
-What may differ: the pin and the `<releases>` FlatPark maintains, how each package installs files
-(`modules`, build options, cleanup), and the metainfo description, bug tracker and contact links.
-`export.sh` was for the first submission and refuses to overwrite the published folder.
+How each package installs files (`modules`, build options, cleanup) may differ. `export.sh` was
+for the first submission and refuses to overwrite the published folder.
 
 The user's own `flatpak override` grants are not part of the package configuration. FlatPark's
 `flatpark.yml` lists two optional ones (`/run/media`, `--device=all`); they are never defaults.

@@ -8,7 +8,13 @@ Use `io.github.FragolaTeam.Ichigo.json` in the repository root. It builds with n
 
 ## Reproducible release build (offline)
 
-1. Regenerate the vendored Cargo sources:
+1. Check that both packages will carry the same permissions and AppStream (needs PyYAML):
+
+   ```sh
+   python3 build-aux/flatpark/parity.py check
+   ```
+
+2. Regenerate the vendored Cargo sources:
 
    ```sh
    build-aux/update-cargo-sources.sh
@@ -61,7 +67,7 @@ The branch must show `stable`. If an older `master` build is installed, uninstal
 Releases also ship `ichigo-linux-x86_64.tar.zst`, the same build as a relocatable tree. See [docs/PACKAGING.md](../docs/PACKAGING.md).
 
 The sandbox keys of both manifests (`finish-args`, `add-extensions`, runtime) come from the FlatPark
-recipe; see [one configuration for every build](../docs/PACKAGING.md#one-configuration-for-every-build).
+recipe in `build-aux/flatpark/`; see [one configuration for every build](../docs/PACKAGING.md#one-configuration-for-every-build).
 
 ## Checks
 

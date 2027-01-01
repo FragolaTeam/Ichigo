@@ -12,10 +12,6 @@ on:
       tag:
         description: "Existing tag to build and attach (vX.Y.Z)"
         required: true
-      allow_flatpark_drift:
-        description: "Release even if FlatPark publishes another configuration (runtime upgrades)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -56,14 +52,12 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - name: Packaging tests
         run: build-aux/test-packaging.py
-      # The bundle must be configured like the package users get from FlatPark.
-      - name: Same configuration as FlatPark
-        if: ${{ !inputs.allow_flatpark_drift }}
+      # The bundle and the FlatPark recipe of this tag: same permissions, same AppStream.
+      - name: Flatpak parity
         run: |
           # Tags up to v1.0.0 predate the check.
           [ -f build-aux/flatpark/parity.py ] || { echo "::notice::$TAG has no parity check"; exit 0; }
-          git clone --depth 1 https://github.com/flatpark/flatpark "$RUNNER_TEMP/flatpark"
-          python3 -I build-aux/flatpark/parity.py remote "$RUNNER_TEMP/flatpark"
+          python3 -I build-aux/flatpark/parity.py check
       - name: Build
         run: |
           flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo \

@@ -93,7 +93,7 @@ The current version is the `version:` in `meson.build` (this page does not repea
 
 `Cargo.lock` also lists the workspace crates at that version.
 
-To release: bump the version in `meson.build` and `Cargo.toml`, and add a `<release>` entry to the metainfo file. `meson test` fails if they disagree. For the Flatpak steps, see [build-aux/README.md](../build-aux/README.md).
+To release: bump the version in `meson.build` and `Cargo.toml`, and add a `<release>` entry to the metainfo file, then copy that file over the one in `build-aux/flatpark/` (`parity.py check` compares them byte for byte). `meson test` fails if they disagree. For the Flatpak steps, see [build-aux/README.md](../build-aux/README.md).
 
 ## Launch behavior and translations
 

@@ -151,10 +151,83 @@ class Resolver(Scratch):
                 self.assertIn("resolve-update:", result.stderr)
 
 
-class Parity(unittest.TestCase):
-    def test_every_build_matches_the_flatpark_recipe(self):
-        result = run("python3", "-I", str(REPO / "build-aux/flatpark/parity.py"), "check")
+def project_copy(dest):
+    """Everything parity.py reads, so a test can make one of our own files drift."""
+    for name in ("data", "build-aux", "meson.build", "LICENSE", f"{APP}.json"):
+        source = REPO / name
+        if source.is_dir():
+            shutil.copytree(source, dest / name, ignore=shutil.ignore_patterns("__pycache__"))
+        else:
+            shutil.copy(source, dest / name)
+    return dest
+
+
+class Parity(Scratch):
+    DATA = f"data/{APP}.metainfo.xml.in"
+    MIRROR = f"build-aux/flatpark/{APP}/{APP}.metainfo.xml"
+    RECIPE = f"build-aux/flatpark/{APP}/{APP}.yml"
+    MANIFESTS = (f"build-aux/flatpak/{APP}.release.json", f"{APP}.json")
+
+    def parity(self, repo, command="check"):
+        return run("python3", "-I", str(repo / "build-aux/flatpark/parity.py"), command)
+
+    def drifted(self, name, path, old, new):
+        repo = self.tmp / name
+        repo.mkdir()
+        target = project_copy(repo) / path
+        data = target.read_bytes()
+        self.assertIn(old, data, f"{path} no longer contains {old!r}")
+        target.write_bytes(data.replace(old, new, 1))
+        return repo
+
+    def test_the_repository_is_consistent(self):
+        result = self.parity(REPO)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_appstream_must_be_byte_identical(self):
+        cases = {
+            "release": (b"<releases>", b'<releases><release version="9.9.9" date="2027-01-01"/>'),
+            "description": (b"unofficial launcher", b"launcher"),
+            "bugtracker": (b"template=1-bug.yml", b"template=2-bug.yml"),
+            "whitespace": (b"</component>", b"</component> "),
+            "line endings": (b"\n", b"\r\n"),
+        }
+        for side, path in (("data", self.DATA), ("flatpark", self.MIRROR)):
+            for name, (old, new) in cases.items():
+                with self.subTest(f"{side} {name}"):
+                    result = self.parity(self.drifted(f"{side}-{name}", path, old, new))
+                    self.assertEqual(result.returncode, 1, result.stdout)
+                    self.assertIn("AppStream", result.stderr)
+
+    def test_permissions_must_match_exactly(self):
+        cases = {
+            "added": (b"--share=ipc", b'--share=ipc", "--device=all'),
+            "changed": (b"--filesystem=xdg-pictures", b"--filesystem=home"),
+        }
+        for index, path in enumerate(self.MANIFESTS):
+            for name, (old, new) in cases.items():
+                with self.subTest(f"{path} {name}"):
+                    result = self.parity(self.drifted(f"{index}-{name}", path, old, new))
+                    self.assertEqual(result.returncode, 1, result.stdout)
+                    self.assertIn("finish-args", result.stderr)
+        with self.subTest("removed from the FlatPark recipe"):
+            result = self.parity(self.drifted("recipe", self.RECIPE, b"  - --share=ipc\n", b""))
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("finish-args", result.stderr)
+
+    def test_never_compares_with_a_flatpark_checkout(self):
+        result = run("python3", "-I", str(REPO / "build-aux/flatpark/parity.py"), "remote", str(self.tmp))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        for workflow in (REPO / ".github/workflows").glob("*.yml"):
+            with self.subTest(workflow.name):
+                self.assertNotIn("github.com/flatpark/flatpark ", workflow.read_text())
+
+    def test_packing_by_hand_refuses_a_drifted_repository(self):
+        repo = self.drifted("pack", self.MIRROR, b"</component>", b"</component> ")
+        result = run(str(repo / "build-aux/make-install-tree.sh"), str(self.tmp), str(self.tmp / "out"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("AppStream", result.stderr)
+        self.assertFalse((self.tmp / "out" / ARCHIVE).exists())
 
 
 if __name__ == "__main__":

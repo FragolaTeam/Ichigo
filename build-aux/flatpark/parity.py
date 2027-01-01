@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Keep every Flatpak build of Ichigo configured like the package FlatPark publishes.
+"""Keep every Flatpak build of Ichigo configured the same, using only the files of this repository.
 
-The source of truth is the FlatPark recipe in build-aux/flatpark/<app id>/, a mirror of the one
-merged in github.com/flatpark/flatpark. The release and development manifests take their sandbox
-configuration from it. Needs PyYAML (Debian/Ubuntu: python3-yaml).
+The FlatPark recipe in build-aux/flatpark/<app id>/ declares how the app runs; the release and
+development manifests copy its sandbox keys. The AppStream file of data/ and the one of the recipe
+are the same bytes. Nothing is fetched and no other repository is read. Needs PyYAML
+(Debian/Ubuntu: python3-yaml).
 
-  parity.py check                 the two manifests and data/ agree with the mirror (offline)
-  parity.py sync                  rewrite the shared keys of the two manifests from the mirror
-  parity.py remote <checkout>     the mirror agrees with a checkout of flatpark/flatpark
+  parity.py check   the manifests, AppStream and D-Bus service of this repository agree
+  parity.py sync    rewrite the shared keys of the two manifests from the recipe
 """
 import json
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
@@ -26,29 +25,12 @@ MANIFESTS = (REPO / f"build-aux/flatpak/{APP}.release.json", REPO / f"{APP}.json
 SHARED = ("id", "runtime", "runtime-version", "sdk", "command", "finish-args", "add-extensions")
 
 
-def recipe(folder):
-    """The FlatPark manifest without its pin, which FlatPark updates on every release."""
-    manifest = yaml.safe_load((folder / f"{APP}.yml").read_text(encoding="utf8"))
-    for module in manifest["modules"]:
-        module["sources"] = [s for s in module["sources"] if s["type"] != "extra-data"]
-    return manifest
-
-
-def metainfo(path, ignore_distributor_text):
-    """Canonical metainfo without what legitimately differs."""
-    root = ET.parse(path).getroot()
-    for child in list(root):
-        dropped = child.tag == "releases"  # FlatPark adds one per published release.
-        if ignore_distributor_text:
-            dropped = dropped or child.tag == "description" or (
-                child.tag == "url" and child.get("type") in ("bugtracker", "contact"))
-        if dropped:
-            root.remove(child)
-    return ET.canonicalize(ET.tostring(root, encoding="unicode"), strip_text=True)
+def recipe():
+    return yaml.safe_load((MIRROR / f"{APP}.yml").read_text(encoding="utf8"))
 
 
 def check():
-    source = recipe(MIRROR)
+    source = recipe()
     problems = []
     for path in MANIFESTS:
         manifest = json.loads(path.read_text(encoding="utf8"))
@@ -58,13 +40,16 @@ def check():
     service = (DATA / f"{APP}.service.in").read_text().replace("@bindir@", "/app/bin")
     if service != (MIRROR / f"{APP}.service").read_text():
         problems.append("D-Bus service: data/ and the FlatPark recipe differ")
-    if metainfo(DATA / f"{APP}.metainfo.xml.in", True) != metainfo(MIRROR / f"{APP}.metainfo.xml", True):
-        problems.append("metainfo: data/ and the FlatPark recipe differ")
+    metainfo = DATA / f"{APP}.metainfo.xml.in"
+    copy = MIRROR / f"{APP}.metainfo.xml"
+    if metainfo.read_bytes() != copy.read_bytes():
+        problems.append(f"AppStream: {metainfo.relative_to(REPO)} and {copy.relative_to(REPO)} "
+                        "are not byte identical")
     return problems
 
 
 def sync():
-    source = recipe(MIRROR)
+    source = recipe()
     for path in MANIFESTS:
         manifest = json.loads(path.read_text(encoding="utf8"))
         manifest.update({key: source[key] for key in SHARED})
@@ -72,38 +57,12 @@ def sync():
     return check()
 
 
-def remote(checkout):
-    published = Path(checkout) / "registry" / APP
-    if not published.is_dir():
-        return [f"{published} does not exist"]
-    problems = []
-    if recipe(MIRROR) != recipe(published):
-        problems.append(f"{APP}.yml")
-    if yaml.safe_load((MIRROR / "flatpark.yml").read_text()) != \
-            yaml.safe_load((published / "flatpark.yml").read_text()):
-        problems.append("flatpark.yml")
-    if metainfo(MIRROR / f"{APP}.metainfo.xml", False) != metainfo(published / f"{APP}.metainfo.xml", False):
-        problems.append(f"{APP}.metainfo.xml")
-    files = {name: MIRROR / name for name in
-             ("apply_extra.sh", "ichigo-wrapper", "resolve-update.sh", f"{APP}.service")}
-    files[f"{APP}.desktop"] = DATA / f"{APP}.desktop.in"
-    files[f"{APP}.png"] = DATA / f"icons/hicolor/512x512/apps/{APP}.png"
-    problems += [name for name, local in files.items()
-                 if not (published / name).is_file() or local.read_bytes() != (published / name).read_bytes()]
-    known = set(files) | {f"{APP}.yml", "flatpark.yml", f"{APP}.metainfo.xml"}
-    problems += [f"{p.name} (only in FlatPark)" for p in published.iterdir() if p.name not in known]
-    return [f"differs from the published package: {name}" for name in problems]
-
-
 def main(argv):
     commands = {("check",): check, ("sync",): sync}
-    if tuple(argv) in commands:
-        problems = commands[tuple(argv)]()
-    elif len(argv) == 2 and argv[0] == "remote":
-        problems = remote(argv[1])
-    else:
+    if tuple(argv) not in commands:
         print(__doc__, file=sys.stderr)
         return 2
+    problems = commands[tuple(argv)]()
     for problem in problems:
         print(f"parity: {problem}", file=sys.stderr)
     if not problems:

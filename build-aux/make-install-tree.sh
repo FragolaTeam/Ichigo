@@ -18,6 +18,8 @@ for tool in tar zstd python3 sha256sum; do
 done
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
+# A package built by hand passes the same check as a tagged release.
+python3 -I "$repo/build-aux/flatpark/parity.py" check >&2 || die "parity check failed"
 app_root="$(cd "$1" 2>/dev/null && pwd)" || die "no such folder: $1"
 mkdir -p "$2"
 out="$(cd "$2" && pwd)"

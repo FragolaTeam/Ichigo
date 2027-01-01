@@ -42,7 +42,7 @@ When you cannot compile (no GTK, no network), a new pure function with no depend
 
 ## Rules that are not negotiable
 
-- **One Flatpak configuration.** Permissions, extensions and runtime are edited in `build-aux/flatpark/`, then `build-aux/flatpark/parity.py sync`; never in the JSON manifests (`parity.py check` fails). See [PACKAGING.md](docs/PACKAGING.md#one-configuration-for-every-build).
+- **One Flatpak configuration.** Permissions, extensions and runtime are edited in `build-aux/flatpark/`, then `build-aux/flatpark/parity.py sync`; never in the JSON manifests. `data/*.metainfo.xml.in` and the recipe's `metainfo.xml` stay byte identical. `parity.py check` fails on either, reading only this repository. See [PACKAGING.md](docs/PACKAGING.md#one-configuration-for-every-build).
 - **Do not change observable behavior** unless the task says so. A refactor must leave every label, tooltip, log line, file format and number as it was; prove it with a test that fails if it changes.
 - **States are named, not inferred.** A life cycle is an enum with a pure `derive` function and a truth-table test, listed in STATE_MACHINES.md. Do not write a button's look from a click handler: call `apply_action`. Do not renumber `UiPhase`.
 - **Never relax integrity checks.** Hash/size verification of downloaded or reused chunks and files stays on. A fix that makes a download faster by skipping verification is not a fix.
